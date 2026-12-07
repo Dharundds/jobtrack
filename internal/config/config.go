@@ -133,7 +133,7 @@ func (c *Config) ListenAddr() string {
 	if isTruthy(os.Getenv("BIND_ALL")) {
 		return ":" + c.Port
 	}
-	return "127.0.0.1:" + c.Port
+	return ":" + c.Port
 }
 
 func isTruthy(s string) bool {
