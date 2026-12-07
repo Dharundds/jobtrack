@@ -2,6 +2,9 @@ package api
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-contrib/sessions"
@@ -106,7 +109,40 @@ func NewServer(cfg *config.Config, st *store.Store, worker *syncworker.Worker) *
 	authRoutes.GET("/callback", authH.Callback)
 	authRoutes.POST("/logout", authH.Logout)
 
+	serveSPA(r, envOr("WEB_DIST", "web/dist"))
+
 	return &Server{engine: r, cfg: cfg}
+}
+
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// serveSPA serves the built React app from dir (if it exists) with an index.html
+// fallback for client-side routes. API and auth paths keep returning 404s as-is.
+func serveSPA(r *gin.Engine, dir string) {
+	index := filepath.Join(dir, "index.html")
+	if _, err := os.Stat(index); err != nil {
+		return
+	}
+	root := filepath.Clean(dir)
+	r.NoRoute(func(c *gin.Context) {
+		p := c.Request.URL.Path
+		if strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/auth/") ||
+			(c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+			return
+		}
+		file := filepath.Join(root, filepath.Clean("/"+p))
+		if st, err := os.Stat(file); err == nil && !st.IsDir() {
+			c.File(file)
+			return
+		}
+		c.File(index)
+	})
 }
 
 func sessionOptions() gin.HandlerFunc {

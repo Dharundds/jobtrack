@@ -137,6 +137,17 @@ Output: `web/dist/`.
 
 Script on Windows: `scripts/fix-go-cache.ps1` if present in the repo.
 
+## Docker
+
+The image builds the UI and the Go binary, and serves both on one port.
+
+```bash
+cp .env.example .env   # fill in Google OAuth, TOKEN_ENC_KEY, SESSION_SECRET
+docker compose up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080). The SQLite DB lives in the `jobtrack-data` volume. Keep `GOOGLE_REDIRECT_URL=http://localhost:8080/auth/callback` (or your public HTTPS URL, registered in Google Cloud). Session cookies are `Secure` on any host other than localhost, so serve non-local deployments over HTTPS.
+
 ## Environment variables
 
 | Variable | Required | Description |
@@ -147,11 +158,14 @@ Script on Windows: `scripts/fix-go-cache.ps1` if present in the repo.
 | `TOKEN_ENC_KEY` | Yes | Base64-encoded 32-byte AES key for refresh tokens |
 | `SESSION_SECRET` | Yes | Base64 session signing secret (≥32 bytes decoded) |
 | `PORT` | No | HTTP port (default `8080`) |
+| `BIND_ALL` | No | `true` to listen on `0.0.0.0` (required in Docker; set in `docker-compose.yml`) |
 | `FRONTEND_URL` | No | Post-login redirect in dev (default `http://localhost:5173`) |
 | `SYNC_INTERVAL_MINUTES` | No | Background sync interval at process start (default from env) |
-| `APP_ENV` | No | `dev` or `production` |
+| `APP_ENV` | No | `dev` or `prod` |
 | `LOG_LEVEL` / `LOG_FORMAT` | No | Zerolog level and `console` / `json` |
 | `GMAIL_UNITS_PER_MIN` | No | Gmail quota pacing (default `2500`) |
+| `DB_PATH` | No | SQLite file (default `./data/jobtrack.db`) |
+| `WEB_DIST` | No | Built SPA directory served by the backend (default `web/dist`) |
 | `GMAIL_CONCURRENCY` | No | Parallel message fetches (default `3`) |
 
 Gmail search scope is configurable in **Settings** (`gmail_query`). If empty, a built-in default query is used (see `internal/config/gmail_query.go`).
@@ -218,7 +232,7 @@ Auth: `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout`.
 
 ## Production notes
 
-- Set `APP_ENV=production`, `LOG_FORMAT=json`, and a strong `FRONTEND_URL` if the UI is served separately.
+- Set `APP_ENV=prod`, `LOG_FORMAT=json`, and a strong `FRONTEND_URL` if the UI is served separately.
 - Embed or reverse-proxy the built SPA (`web/dist`) in front of the Go server when not using Vite dev.
 - Rotate OAuth client secret and encryption keys if `.env` or the DB is ever exposed.
 - The SQLite DB contains encrypted OAuth tokens and email excerpts — treat `data/` as sensitive.

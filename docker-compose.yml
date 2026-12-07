@@ -1,0 +1,16 @@
+services:
+  jobtrack:
+    build: .
+    image: jobtrack:latest
+    env_file: .env
+    environment:
+      APP_ENV: prod
+      FRONTEND_URL: ""
+      DB_PATH: /app/data/jobtrack.db
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+

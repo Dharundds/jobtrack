@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+data/
+bin/
+web/node_modules
+web/dist
+graphify-out
+.agent
+.cursor
+.gemini
+.impeccable
+*.db*
