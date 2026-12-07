@@ -30,6 +30,7 @@ export type Application = {
   thread_id?: string;
   created_at: string;
   updated_at: string;
+  last_activity_at: string;
 };
 
 export type Message = {
@@ -127,7 +128,11 @@ export type ApplicationsListParams = {
   status?: string;
   q?: string;
   awaiting_reply?: boolean;
+  sort?: ApplicationSortField;
+  dir?: "asc" | "desc";
 };
+
+export type ApplicationSortField = "last_activity" | "applied_at" | "company" | "role" | "status";
 
 export type PatchApplicationInput = {
   company?: string;
@@ -160,3 +165,12 @@ export type CreateRuleInput = {
 };
 
 export type PatchRuleInput = Partial<CreateRuleInput>;
+
+export type RegroupLine = { kind: "move" | "merge" | "rename" | "delete" | "create"; text: string; detail?: string };
+
+export type RegroupResult = {
+  dry_run: boolean;
+  empty: boolean;
+  summary: { messages_moved: number; merges: number; new: number; renames: number; deleted: number };
+  lines: RegroupLine[];
+};

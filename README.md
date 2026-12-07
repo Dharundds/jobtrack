@@ -148,6 +148,17 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080). The SQLite DB lives in the `jobtrack-data` volume. Keep `GOOGLE_REDIRECT_URL=http://localhost:8080/auth/callback` (or your public HTTPS URL, registered in Google Cloud). Session cookies are `Secure` on any host other than localhost, so serve non-local deployments over HTTPS.
 
+## LLM providers
+
+Optional LLM re-classification works with any OpenAI-compatible API. Configure it in **Settings → LLM classification** (presets are provided):
+
+| Provider | Base URL | Example model |
+|----------|----------|---------------|
+| LM Studio (local) | `http://localhost:1234/v1` | the model id shown in LM Studio |
+| NVIDIA API | `https://integrate.api.nvidia.com/v1` | `mistralai/mistral-large-4-1t-a52b` (API key `nvapi-…`) |
+
+Cloud providers receive email excerpts (subject, sender, body text); use a local model if that is not acceptable. If a provider rejects optional request fields (`response_format`, `reasoning_effort`), the client retries without them automatically.
+
 ## Environment variables
 
 | Variable | Required | Description |

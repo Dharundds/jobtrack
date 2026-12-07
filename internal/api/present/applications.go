@@ -24,6 +24,7 @@ type ApplicationJSON struct {
 	NextInterviewAt       *time.Time `json:"next_interview_at,omitempty"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`
+	LastActivityAt        time.Time  `json:"last_activity_at"`
 	ThreadID              string     `json:"thread_id,omitempty"`
 }
 
@@ -62,6 +63,7 @@ func ApplicationFromStore(
 			Direction:  m.Direction,
 			ReceivedAt: m.ReceivedAt,
 			EventType:  m.EventType,
+			NoReply:    classify.IsNoReplySender(m.FromAddr),
 		}
 	}
 	var details []classify.EventDetails
@@ -88,12 +90,16 @@ func ApplicationFromStore(
 		UpdatedAt:             app.UpdatedAt,
 		ThreadID:              threadID,
 	}
+	if app.Status == "rejected" {
+		out.AwaitingMyReply = false // nothing left to answer
+	}
 	if app.AppliedAt.Valid {
 		t, err := time.Parse(time.RFC3339, app.AppliedAt.String)
 		if err == nil {
 			out.AppliedAt = &t
 		}
 	}
+	out.LastActivityAt = LastActivityAt(out)
 	return out
 }
 

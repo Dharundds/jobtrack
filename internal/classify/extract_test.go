@@ -111,3 +111,57 @@ func TestExtractRole_rejectsThe(t *testing.T) {
 		t.Fatalf("role = %q", r)
 	}
 }
+
+func TestExtractCompanyRole_calendarInvites(t *testing.T) {
+	cases := []struct {
+		name, from, subject, company, role string
+	}{
+		{"unknown-sender prefix with pipe title", "Calendar Bot <cal@interview-platform.example>",
+			"Invitation from an unknown sender: SDE-II | Example Labs @ Mon 16 Nov 2026 8:30pm - 9:30pm (IST) (me@example.com)",
+			"Example Labs", "SDE-II"},
+		{"round dash company", "Jane Doe <jane.doe@staffing.example>",
+			"Invitation from an unknown sender: Team Lead _ Interview R1 - Globex @ Thu 3 Dec 2026 12pm - 12:30pm (IST) (me@example.com)",
+			"Globex", "Team Lead"},
+		{"updated invitation", "Jane Doe <jane.doe@staffing.example>",
+			"Updated invitation: Team Lead _ Interview R2 - Globex @ Fri 4 Dec 2026 12pm - 12:45pm (IST) (me@example.com)",
+			"Globex", "Team Lead"},
+		{"interview with, person display name", "Pat Lee <pat@initech.example>",
+			"Invitation: Interview with Initech @ Wed 2 Dec 2026 4pm - 5pm (IST) (me@example.com)",
+			"Initech", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ExtractCompany(c.from, c.subject, ""); got != c.company {
+				t.Errorf("company = %q, want %q", got, c.company)
+			}
+			if got := ExtractRole(c.subject, ""); got != c.role {
+				t.Errorf("role = %q, want %q", got, c.role)
+			}
+		})
+	}
+}
+
+func TestExtractCompany_personDisplayNameFallsBackToDomain(t *testing.T) {
+	got := ExtractCompany("Pat Lee <pat.lee@initech.example>", "Quick question about your profile", "")
+	if got != "Initech" {
+		t.Fatalf("got %q, want Initech", got)
+	}
+}
+
+func TestExtractCompany_trimsRoleAndFiller(t *testing.T) {
+	if got := ExtractCompany("Sam from Agency <sam@agency.example>", "A quick update on your Application at Globex for Team Lead", ""); got != "Globex" {
+		t.Errorf("got %q, want Globex", got)
+	}
+	if got := ExtractCompany("Jobs <jobs-noreply@linkedin.com>", "Dharun, apply to Software Engineer II at Initech and more", ""); got != "Initech" {
+		t.Errorf("got %q, want Initech", got)
+	}
+}
+
+func TestExtractCompany_teamSuffixAndPlatforms(t *testing.T) {
+	if got := ExtractCompany("Initech Talent Team <talent@initech.example>", "Hello", ""); got != "Initech" {
+		t.Errorf("got %q, want Initech", got)
+	}
+	if got := ExtractCompany("Intervue Team <notifications@mail-intervue.com>", "Hello", ""); got != "" {
+		t.Errorf("interview platform leaked as company: %q", got)
+	}
+}

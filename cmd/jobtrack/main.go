@@ -9,6 +9,7 @@ import (
 
 	"github.com/dharundds/jobtrack/internal/api"
 	"github.com/dharundds/jobtrack/internal/auth"
+	"github.com/dharundds/jobtrack/internal/classify"
 	"github.com/dharundds/jobtrack/internal/config"
 	"github.com/dharundds/jobtrack/internal/logging"
 	"github.com/dharundds/jobtrack/internal/store"
@@ -38,6 +39,15 @@ func main() {
 		log.Fatal().Err(err).Msg("run migrations")
 	}
 	log.Info().Str("path", cfg.DBPath).Msg("database ready")
+
+	// Status rules change between releases; refresh stored statuses from timelines.
+	if apps, err := st.ListApplications(context.Background()); err == nil {
+		for _, a := range apps {
+			if err := classify.RecomputeApplicationStatusFromEvents(context.Background(), st, a.ID); err != nil {
+				log.Warn().Err(err).Int64("application_id", a.ID).Msg("recompute status")
+			}
+		}
+	}
 
 	authSvc := auth.NewService(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURL)
 	worker := syncworker.NewWorker(cfg, st, authSvc, log)

@@ -103,7 +103,7 @@ export function ApplicationDetailPage() {
       onSuccess: (res) => {
         if (res.action === "deleted" || res.application_deleted) {
           toast(res.reason ? `Removed: ${res.reason}` : "Listing removed by LLM review");
-          navigate("/applications");
+          navigate("/");
           return;
         }
         toast(res.reason ? `Updated: ${res.reason}` : "Listing updated by LLM");
@@ -125,7 +125,7 @@ export function ApplicationDetailPage() {
     deleteApp.mutate(app.id, {
       onSuccess: () => {
         toast("Listing deleted");
-        navigate("/applications");
+        navigate("/");
       },
       onError: (e) => toast(e.message, "error"),
     });
@@ -176,7 +176,7 @@ export function ApplicationDetailPage() {
       onSuccess: (res) => {
         toast("Message removed");
         if (res.application_deleted) {
-          navigate("/applications");
+          navigate("/");
         } else {
           refetch();
         }
@@ -192,7 +192,7 @@ export function ApplicationDetailPage() {
         title="Application not found"
         description="It may have been merged or deleted."
         actionLabel="Back to list"
-        onAction={() => navigate("/applications")}
+        onAction={() => navigate("/")}
       />
     );
   }
@@ -221,7 +221,7 @@ export function ApplicationDetailPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link to="/applications" className="text-sm text-foreground-muted hover:text-accent">
+          <Link to="/" className="text-sm text-foreground-muted hover:text-accent">
             ← Applications
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">{app.company || "Unknown company"}</h1>
@@ -426,7 +426,10 @@ export function ApplicationDetailPage() {
         ) : null}
 
         <ul className="mt-3 divide-y divide-border">
-          {(data?.messages ?? []).map((m) => (
+          {/* Newest first: the API returns oldest first. */}
+          {[...(data?.messages ?? [])]
+            .sort((a, b) => new Date(b.received_at).getTime() - new Date(a.received_at).getTime() || b.id - a.id)
+            .map((m) => (
             <li key={m.id} className="py-3 first:pt-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">

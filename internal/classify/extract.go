@@ -8,17 +8,17 @@ import (
 )
 
 var (
-	reRoleForThePosition = regexp.MustCompile(`(?i)for the\s+(.+?)\s+(?:position|role)\b`)
-	reRoleForPosition    = regexp.MustCompile(`(?i)(?:^|[^\w])for\s+(.+?)\s+(?:position|role)\b`)
-	reRoleApplication    = regexp.MustCompile(`(?i)application:\s*(.+)`)
-	reRoleTitle          = regexp.MustCompile(`(?i)(?:role|position|job title):\s*(.+)`)
-	reAtCompanySubject   = regexp.MustCompile(`(?i)\bat\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\b`)
-	reFromCompany        = regexp.MustCompile(`(?i)\bfrom\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\s`)
-	reApplyingTo         = regexp.MustCompile(`(?i)(?:thank you for applying to|thanks for applying to|you applied to|your application was sent to)\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
-	reApplyingForCompany = regexp.MustCompile(`(?i)(?:application for|applied for|your application to)\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
-	reReceivedAppAt      = regexp.MustCompile(`(?i)received your application(?: for)?(?: at| with)?\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
-	reWorkdayDash        = regexp.MustCompile(`(?i)^(.+?)\s*[-–]\s*workday\b`)
-	reWorkdayAt          = regexp.MustCompile(`(?i)^(?:my)?workday@(.+)$`)
+	reRoleForThePosition  = regexp.MustCompile(`(?i)for the\s+(.+?)\s+(?:position|role)\b`)
+	reRoleForPosition     = regexp.MustCompile(`(?i)(?:^|[^\w])for\s+(.+?)\s+(?:position|role)\b`)
+	reRoleApplication     = regexp.MustCompile(`(?i)application:\s*(.+)`)
+	reRoleTitle           = regexp.MustCompile(`(?i)(?:role|position|job title):\s*(.+)`)
+	reAtCompanySubject    = regexp.MustCompile(`(?i)\bat\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\b`)
+	reFromCompany         = regexp.MustCompile(`(?i)\bfrom\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\s`)
+	reApplyingTo          = regexp.MustCompile(`(?i)(?:thank you for applying to|thanks for applying to|you applied to|your application was sent to)\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
+	reApplyingForCompany  = regexp.MustCompile(`(?i)(?:application for|applied for|your application to)\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
+	reReceivedAppAt       = regexp.MustCompile(`(?i)received your application(?: for)?(?: at| with)?\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
+	reWorkdayDash         = regexp.MustCompile(`(?i)^(.+?)\s*[-–]\s*workday\b`)
+	reWorkdayAt           = regexp.MustCompile(`(?i)^(?:my)?workday@(.+)$`)
 	reWorkdayNotification = regexp.MustCompile(`(?i)^(.+?)\s+workday\s+notification\b`)
 	reSubjectBrandPrefix  = regexp.MustCompile(`(?i)^([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,40}?)\s*[-–]\s*(?:invites you|your screening)`)
 	reJoiningUsAs         = regexp.MustCompile(`(?i)(?:interest in )?joining us as (?:a|an)\s+([A-Za-z0-9][^.!?\n]{2,60})`)
@@ -26,6 +26,68 @@ var (
 	reApplicationForRole  = regexp.MustCompile(`(?i)application for\s+(.+?)\s+received`)
 	reRoleForApplyingTo   = regexp.MustCompile(`(?i)for the role of\s+(.+?)(?:\s+through|\s+position|\.|,|$)`)
 )
+
+var (
+	reSubjectPrefix = regexp.MustCompile(`(?i)^\s*(?:re|fwd?|fw)\s*:\s*|^\s*invitation from an unknown sender\s*:\s*|^\s*(?:updated invitation|invitation|reminder|accepted|declined|canceled(?: event)?|rescheduled)(?: with note)?\s*:\s*`)
+	// Calendar titles look like "<title> @ Mon 16 Nov 2026 8:30pm - 9:30pm (IST) (you@example.com)".
+	reCalendarTitle     = regexp.MustCompile(`(?i)^(.+?)\s+@\s+(?:mon|tue|wed|thu|fri|sat|sun)\b`)
+	reCalInterviewWith  = regexp.MustCompile(`(?i)\binterview with\s+(.+)$`)
+	reCalInterviewDash  = regexp.MustCompile(`(?i)\binterview(?:\s+(?:r|round)\s*\d+)?\s*[-–]\s*(.+)$`)
+	reCalPipe           = regexp.MustCompile(`^(.+?)\s*\|\s*(.+)$`)
+	reCalRoleUnderscore = regexp.MustCompile(`^(.+?)\s+_\s+`)
+	reCompanyForRole    = regexp.MustCompile(`(?i)\s+for\s+.+$`)
+	reCompanyAndMore    = regexp.MustCompile(`(?i)\s+and more$`)
+	reTeamSuffix        = regexp.MustCompile(`(?i)\s+(?:people team|hiring team|recruiting team|talent team|careers|team)$`)
+)
+
+// stripSubjectPrefixes removes reply/forward and calendar prefixes (repeatedly).
+func stripSubjectPrefixes(subject string) string {
+	subject = strings.TrimSpace(subject)
+	for i := 0; i < 5; i++ {
+		next := strings.TrimSpace(reSubjectPrefix.ReplaceAllString(subject, ""))
+		if next == subject {
+			break
+		}
+		subject = next
+	}
+	return subject
+}
+
+// calendarTitle returns the event title of a calendar invitation subject, if it is one.
+func calendarTitle(subject string) string {
+	if m := reCalendarTitle.FindStringSubmatch(subject); len(m) > 1 {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
+}
+
+// companyFromCalendarTitle handles "Interview with X", "... Interview R1 - X" and "Role | X".
+func companyFromCalendarTitle(title string) string {
+	for _, re := range []*regexp.Regexp{reCalInterviewWith, reCalInterviewDash} {
+		if m := re.FindStringSubmatch(title); len(m) > 1 {
+			if c := sanitizeCompany(m[1]); c != "" {
+				return c
+			}
+		}
+	}
+	if m := reCalPipe.FindStringSubmatch(title); len(m) > 2 {
+		if c := sanitizeCompany(m[2]); c != "" {
+			return c
+		}
+	}
+	return ""
+}
+
+// roleFromCalendarTitle handles "Role _ Interview R1 - X" and "Role | X".
+func roleFromCalendarTitle(title string) string {
+	if m := reCalRoleUnderscore.FindStringSubmatch(title); len(m) > 1 {
+		return sanitizeRole(m[1])
+	}
+	if m := reCalPipe.FindStringSubmatch(title); len(m) > 2 {
+		return sanitizeRole(m[1])
+	}
+	return ""
+}
 
 var atsDomains = map[string]string{
 	"greenhouse.io":       "Greenhouse",
@@ -38,6 +100,10 @@ var atsDomains = map[string]string{
 	"naukri.com":          "Naukri",
 	"indeed.com":          "Indeed",
 	"wellfound.com":       "Wellfound",
+	// Interview and staffing platforms: mail comes from them, not from the employer.
+	"intervue.io":       "Intervue",
+	"mail-intervue.com": "Intervue",
+	"uplers.com":        "Uplers",
 }
 
 var companyBlocklist = []string{
@@ -55,16 +121,31 @@ var companyBlocklist = []string{
 	"we have received",
 	"we've received",
 	"thank you",
+	"an unknown",
+	"unknown sender",
+	"unknown",
 }
 
 // ExtractCompany best-effort from From header, subject, and body.
 func ExtractCompany(from, subject, body string) string {
-	subject = strings.TrimSpace(subject)
+	subject = stripSubjectPrefixes(subject)
+	if title := calendarTitle(subject); title != "" {
+		if c := companyFromCalendarTitle(title); c != "" {
+			return c
+		}
+	}
 	if c := extractCompanyFromText(subject); c != "" {
 		return c
 	}
 	if c := companyFromDisplayName(from); c != "" {
 		return c
+	}
+	// A person's name is not a company: prefer the sender's employer domain over
+	// guessing from free-form body text.
+	if looksLikePersonName(displayName(from), emailAddress(from)) {
+		if c := companyFromEmployerDomain(emailAddress(from)); c != "" {
+			return c
+		}
 	}
 	if c := extractCompanyFromText(body); c != "" {
 		return c
@@ -75,6 +156,27 @@ func ExtractCompany(from, subject, body string) string {
 		}
 	}
 	return ""
+}
+
+// ExtractCalendarCompany extracts a company only from a calendar-invitation title
+// ("Interview with X @ <date>", "Role _ Interview R1 - X @ <date>", "Role | X @ <date>").
+// Unlike the general extractor it never guesses from free text, so it is safe to use
+// for moving mail between applications.
+func ExtractCalendarCompany(subject string) string {
+	subject = stripSubjectPrefixes(subject)
+	if title := calendarTitle(subject); title != "" {
+		return companyFromCalendarTitle(title)
+	}
+	return ""
+}
+
+// CleanCompanyName strips " for <role>" and " and more" suffixes left by subject
+// extraction ("Acme for Team Lead", "Acme and more"). Everything else is kept as is.
+func CleanCompanyName(name string) string {
+	n := strings.TrimSpace(name)
+	n = reCompanyForRole.ReplaceAllString(n, "")
+	n = reCompanyAndMore.ReplaceAllString(n, "")
+	return strings.TrimSpace(n)
 }
 
 func extractCompanyFromText(text string) string {
@@ -108,6 +210,10 @@ func companyFromDisplayName(from string) string {
 	if name == "" {
 		return ""
 	}
+	if looksLikePersonName(name, emailAddress(from)) {
+		return ""
+	}
+	name = strings.TrimSpace(reTeamSuffix.ReplaceAllString(name, ""))
 	for _, re := range []*regexp.Regexp{reWorkdayAt, reWorkdayDash, reWorkdayNotification} {
 		if m := re.FindStringSubmatch(name); len(m) > 1 {
 			if c := sanitizeCompany(m[1]); c != "" {
@@ -126,6 +232,55 @@ func companyFromDisplayName(from string) string {
 		return ""
 	}
 	return sanitizeCompany(name)
+}
+
+// nonNameWords are words that mark a display name as an organisation or mailbox, not a person.
+var nonNameWords = map[string]bool{
+	"team": true, "careers": true, "career": true, "support": true, "alerts": true, "alert": true,
+	"jobs": true, "job": true, "premium": true, "navigator": true, "notifications": true,
+	"hiring": true, "recruiting": true, "recruitment": true, "talent": true, "people": true,
+	"hr": true, "customer": true, "service": true, "services": true, "business": true,
+	"developer": true, "program": true, "studio": true, "music": true, "profile": true,
+	"electronics": true, "inc": true, "ltd": true, "corp": true, "labs": true,
+	"technologies": true, "india": true, "workday": true, "bank": true, "sales": true, "news": true,
+}
+
+// looksLikePersonName is true for "Jane Doe <jane@corp.example>": exactly two or three
+// alphabetic words, none of them organisation words, where the address local part
+// carries the first or last name.
+func looksLikePersonName(name, addr string) bool {
+	words := strings.Fields(name)
+	if len(words) < 2 || len(words) > 3 {
+		return false
+	}
+	for _, w := range words {
+		if nonNameWords[strings.ToLower(w)] {
+			return false
+		}
+		if len(w) >= 2 && strings.ToUpper(w) == w && strings.ToLower(w) != w {
+			return false // acronym such as "NCR": an organisation, not a person
+		}
+		for _, r := range w {
+			if !unicode.IsLetter(r) && r != '\'' && r != '-' && r != '.' {
+				return false
+			}
+		}
+	}
+	at := strings.Index(addr, "@")
+	if at <= 0 {
+		return false
+	}
+	local := strings.ToLower(addr[:at])
+	first := strings.ToLower(strings.Trim(words[0], ".'-"))
+	last := strings.ToLower(strings.Trim(words[len(words)-1], ".'-"))
+	tokens := strings.FieldsFunc(local, func(r rune) bool { return !unicode.IsLetter(r) })
+	for _, tok := range tokens {
+		if tok == first || tok == last {
+			return true
+		}
+	}
+	// "jdoe", "janedoe": first initial + last name, or first name + last name run together.
+	return local == first[:1]+last || local == first+last
 }
 
 func sanitizeCompany(raw string) string {
@@ -193,6 +348,12 @@ func isATSBrandName(name string) bool {
 }
 
 func ExtractRole(subject, body string) string {
+	subject = stripSubjectPrefixes(subject)
+	if title := calendarTitle(subject); title != "" {
+		if r := roleFromCalendarTitle(title); r != "" {
+			return r
+		}
+	}
 	for _, text := range []string{subject, body} {
 		if r := extractRoleFromText(text); r != "" {
 			return r
@@ -301,6 +462,8 @@ func trimCompany(s string) string {
 	if i := strings.IndexAny(s, ".?!\n("); i > 0 {
 		s = strings.TrimSpace(s[:i])
 	}
+	s = reCompanyForRole.ReplaceAllString(s, "")
+	s = reCompanyAndMore.ReplaceAllString(s, "")
 	s = strings.Trim(s, `"'.,;:`)
 	if len(s) > 80 {
 		s = s[:80]

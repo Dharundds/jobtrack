@@ -93,6 +93,7 @@ func NewServer(cfg *config.Config, st *store.Store, worker *syncworker.Worker) *
 	protected.POST("/applications/:id/messages/:mid/split", appsH.SplitMessage)
 	protected.DELETE("/applications/:id/messages/:mid", appsH.IgnoreMessage)
 	protected.POST("/applications/merge", appsH.Merge)
+	protected.POST("/applications/regroup", appsH.Regroup)
 
 	protected.GET("/rules", rulesH.List)
 	protected.POST("/rules", rulesH.Create)

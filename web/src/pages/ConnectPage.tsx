@@ -20,19 +20,19 @@ export function ConnectPage() {
   }
 
   if (data?.connected) {
-    return <Navigate to="/board" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-rail text-rail-foreground">
-      <div className="border-b border-white/10 px-6 py-4">
+      <div className="border-b border-border px-6 py-4">
         <div className="mx-auto flex max-w-lg items-center gap-2">
           <Radio className="h-5 w-5 text-accent" aria-hidden />
           <span className="text-sm font-semibold tracking-wide">jobtrack</span>
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-12">
-        <div className="panel border-white/10 bg-surface-elevated text-foreground shadow-board-lg">
+        <div className="panel border-border bg-surface-elevated text-foreground shadow-board-lg">
           {denied ? (
             <p className="mb-4 rounded-md border border-status-rejected/40 bg-status-rejected/10 px-3 py-2 text-sm">
               Google sign-in was cancelled. Try again when you&apos;re ready.

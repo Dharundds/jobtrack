@@ -18,14 +18,14 @@ export const BOARD_STATUSES: ApplicationStatus[] = [
 
 export const STATUS_COLORS: Record<ApplicationStatus, string> = {
   applied:
-    "border-status-applied/40 bg-status-applied/12 text-status-applied dark:bg-status-applied/15",
+    "border-status-applied/35 bg-status-applied/10 text-status-applied dark:bg-status-applied/20",
   replied:
-    "border-status-replied/40 bg-status-replied/12 text-status-replied dark:bg-status-replied/15",
+    "border-status-replied/35 bg-status-replied/10 text-status-replied dark:bg-status-replied/20",
   interview:
-    "border-status-interview/40 bg-status-interview/12 text-status-interview dark:bg-status-interview/15",
-  offer: "border-status-offer/40 bg-status-offer/12 text-status-offer dark:bg-status-offer/15",
+    "border-status-interview/35 bg-status-interview/10 text-status-interview dark:bg-status-interview/20",
+  offer: "border-status-offer/35 bg-status-offer/10 text-status-offer dark:bg-status-offer/20",
   rejected:
-    "border-status-rejected/40 bg-status-rejected/12 text-status-rejected dark:bg-status-rejected/15",
+    "border-status-rejected/35 bg-status-rejected/10 text-status-rejected dark:bg-status-rejected/20",
 };
 
 export const STATUS_DOT: Record<ApplicationStatus, string> = {

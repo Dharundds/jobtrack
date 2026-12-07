@@ -4,39 +4,39 @@
 
 @layer base {
   :root {
-    --surface: 244 241 234;
-    --surface-muted: 232 228 218;
-    --surface-elevated: 255 255 252;
-    --foreground: 22 26 32;
-    --foreground-muted: 82 88 98;
-    --border: 198 192 178;
-    --accent: 180 98 18;
-    --accent-foreground: 255 252 245;
-    --rail: 28 32 40;
-    --rail-foreground: 240 236 228;
-    --rail-muted: 148 156 168;
-    --status-applied: 41 98 168;
-    --status-replied: 14 116 144;
-    --status-interview: 109 40 160;
-    --status-offer: 22 128 72;
-    --status-rejected: 185 48 48;
+    --surface: 248 249 251;
+    --surface-muted: 241 243 247;
+    --surface-elevated: 255 255 255;
+    --foreground: 17 24 39;
+    --foreground-muted: 100 109 125;
+    --border: 226 230 236;
+    --accent: 37 99 235;
+    --accent-foreground: 255 255 255;
+    --rail: 255 255 255;
+    --rail-foreground: 17 24 39;
+    --rail-muted: 100 109 125;
+    --status-applied: 124 58 237;
+    --status-replied: 13 148 136;
+    --status-interview: 37 99 235;
+    --status-offer: 22 163 74;
+    --status-rejected: 220 38 38;
   }
 
   .dark {
-    --surface: 12 14 18;
-    --surface-muted: 18 22 30;
-    --surface-elevated: 23 27 36;
-    --foreground: 240 236 228;
-    --foreground-muted: 156 164 178;
-    --border: 42 48 62;
-    --accent: 212 146 42;
-    --accent-foreground: 14 14 12;
-    --rail: 8 10 14;
-    --rail-foreground: 232 228 218;
-    --rail-muted: 120 128 142;
-    --status-applied: 96 165 250;
-    --status-replied: 56 189 248;
-    --status-interview: 192 132 252;
+    --surface: 9 9 9;
+    --surface-muted: 26 26 26;
+    --surface-elevated: 18 18 18;
+    --foreground: 237 237 237;
+    --foreground-muted: 156 156 156;
+    --border: 42 42 42;
+    --accent: 110 168 254;
+    --accent-foreground: 10 15 28;
+    --rail: 13 13 13;
+    --rail-foreground: 237 237 237;
+    --rail-muted: 156 156 156;
+    --status-applied: 167 139 250;
+    --status-replied: 45 212 191;
+    --status-interview: 96 165 250;
     --status-offer: 74 222 128;
     --status-rejected: 248 113 113;
   }
@@ -51,11 +51,6 @@
 
   body {
     @apply bg-surface text-foreground;
-    background-image: linear-gradient(
-      rgb(var(--border) / 0.28) 1px,
-      transparent 1px
-    );
-    background-size: 100% 28px;
   }
 
   ::selection {
@@ -81,7 +76,7 @@
 
 @layer components {
   .panel {
-    @apply rounded-md border border-border bg-surface-elevated shadow-board;
+    @apply rounded-lg border border-border bg-surface-elevated shadow-board dark:shadow-[0_0_0_1px_rgb(255_255_255/0.02),0_8px_24px_rgb(0_0_0/0.35)];
   }
 
   .page-title {

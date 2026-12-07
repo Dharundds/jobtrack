@@ -17,11 +17,12 @@ import type {
   Stats,
   LLMClassifyPending,
   SyncStatus,
+  RegroupResult,
 } from "@/api/types";
 
 export const queryKeys = {
   authStatus: ["auth", "status"] as const,
-  applications: (p: ApplicationsListParams) => ["applications", p] as const,
+  applications: (p: Omit<ApplicationsListParams, "sort" | "dir"> & { sort?: string; dir?: string }) => ["applications", p] as const,
   application: (id: number) => ["application", id] as const,
   stats: ["stats"] as const,
   settings: ["settings"] as const,
@@ -34,6 +35,8 @@ function appsParamsKey(p: ApplicationsListParams) {
     status: p.status ?? "",
     q: p.q ?? "",
     awaiting_reply: p.awaiting_reply ?? false,
+    sort: p.sort ?? ("" as const),
+    dir: p.dir ?? ("" as const),
   };
 }
 
@@ -64,6 +67,8 @@ export function useApplications(params: ApplicationsListParams = {}) {
       if (key.status) sp.set("status", key.status);
       if (key.q) sp.set("q", key.q);
       if (key.awaiting_reply) sp.set("awaiting_reply", "true");
+      if (key.sort) sp.set("sort", key.sort);
+      if (key.dir) sp.set("dir", key.dir);
       const qs = sp.toString();
       return apiFetch<{ applications: Application[] }>(
         `/api/applications${qs ? `?${qs}` : ""}`,
@@ -127,6 +132,23 @@ export function usePatchApplication() {
       qc.invalidateQueries({ queryKey: ["applications"] });
       qc.invalidateQueries({ queryKey: queryKeys.application(data.id) });
       qc.invalidateQueries({ queryKey: queryKeys.stats });
+    },
+  });
+}
+
+export function useRegroupApplications() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dryRun: boolean) =>
+      apiFetch<RegroupResult>("/api/applications/regroup", {
+        method: "POST",
+        body: JSON.stringify({ dry_run: dryRun }),
+      }),
+    onSuccess: (res) => {
+      if (!res.dry_run) {
+        qc.invalidateQueries({ queryKey: ["applications"] });
+        qc.invalidateQueries({ queryKey: queryKeys.stats });
+      }
     },
   });
 }
@@ -277,11 +299,14 @@ export function usePatchSettings() {
   });
 }
 
+export type TestLLMInput = { base_url?: string; model?: string; api_key?: string };
+
 export function useTestLLM() {
   return useMutation({
-    mutationFn: () =>
-      apiFetch<{ ok: boolean; reachable: boolean }>("/api/settings/llm/test", {
+    mutationFn: (input?: TestLLMInput) =>
+      apiFetch<{ ok: boolean; reachable: boolean; error?: string }>("/api/settings/llm/test", {
         method: "POST",
+        body: input ? JSON.stringify(input) : undefined,
       }),
   });
 }

@@ -19,7 +19,7 @@ export function Button({
         "focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "h-8 px-3 text-xs" : "h-9 px-4 text-sm",
         variant === "primary" &&
-          "bg-accent text-accent-foreground shadow-board hover:brightness-110",
+          "bg-accent text-accent-foreground shadow-board hover:brightness-110 dark:bg-accent/20 dark:text-accent dark:ring-1 dark:ring-inset dark:ring-accent/40",
         variant === "secondary" &&
           "border border-border bg-surface-elevated text-foreground hover:bg-surface-muted",
         variant === "ghost" && "text-foreground-muted hover:bg-surface-muted hover:text-foreground",

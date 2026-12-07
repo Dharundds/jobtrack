@@ -9,8 +9,8 @@ export default {
         mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
       },
       boxShadow: {
-        board: "0 1px 0 rgb(var(--border)), 0 4px 16px rgb(0 0 0 / 0.12)",
-        "board-lg": "0 2px 0 rgb(var(--border)), 0 12px 32px rgb(0 0 0 / 0.18)",
+        board: "0 1px 2px rgb(0 0 0 / 0.04)",
+        "board-lg": "0 8px 24px rgb(0 0 0 / 0.10)",
       },
       colors: {
         surface: {

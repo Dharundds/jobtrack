@@ -65,7 +65,7 @@ func (p *Processor) RunMessages(ctx context.Context, accountEmail string, msgs [
 	}
 	candidates := make([]ApplicationCandidate, len(apps))
 	for i, a := range apps {
-		candidates[i] = ApplicationCandidate{ID: a.ID, Company: a.Company, Role: a.Role}
+		candidates[i] = ApplicationCandidate{ID: a.ID, Company: a.Company, Role: a.Role, Status: a.Status}
 	}
 	threadMap := make(map[string]int64)
 	touchedApps := make(map[int64]struct{})
@@ -89,7 +89,7 @@ func (p *Processor) RunMessages(ctx context.Context, accountEmail string, msgs [
 			}
 		}
 
-		appID, ok := PickApplication(m.ThreadID, res.Company, res.Role, threadMap, candidates)
+		appID, ok := PickApplicationForEvent(res.EventType, m.ThreadID, res.Company, res.Role, threadMap, candidates)
 		if !ok {
 			if tid, found, _ := p.store.ApplicationIDByThread(ctx, m.ThreadID); found {
 				appID = tid
@@ -110,7 +110,7 @@ func (p *Processor) RunMessages(ctx context.Context, accountEmail string, msgs [
 			if err != nil {
 				return linked, err
 			}
-			candidates = append(candidates, ApplicationCandidate{ID: appID, Company: res.Company, Role: res.Role})
+			candidates = append(candidates, ApplicationCandidate{ID: appID, Company: res.Company, Role: res.Role, Status: status})
 		} else {
 			_ = p.store.MergeApplicationMeta(ctx, appID, res.Company, res.Role, appliedAtForEvent(res.EventType, m.ReceivedAt))
 		}

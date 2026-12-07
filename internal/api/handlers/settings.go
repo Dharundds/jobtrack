@@ -118,18 +118,50 @@ func (h *SettingsHandler) Patch(c *gin.Context) {
 	h.Get(c)
 }
 
+// testLLMRequest optionally carries unsaved form values so the test reflects what
+// is on screen. Empty fields fall back to the saved settings.
+type testLLMRequest struct {
+	BaseURL string `json:"base_url"`
+	Model   string `json:"model"`
+	APIKey  string `json:"api_key"`
+}
+
 func (h *SettingsHandler) TestLLM(c *gin.Context) {
 	ctx := c.Request.Context()
+	var req testLLMRequest
+	if c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			middleware.AbortWithError(c, apperrors.BadRequest("invalid_body", err.Error()))
+			return
+		}
+	}
 	cfg, err := h.Store.LLMConfig(ctx, h.Cfg.TokenEncKey)
 	if err != nil {
 		middleware.AbortWithError(c, apperrors.Internal("failed to load llm settings"))
 		return
+	}
+	if base := strings.TrimSpace(req.BaseURL); base != "" {
+		norm := llm.NormalizeBaseURL(base)
+		if norm != cfg.BaseURL && req.APIKey == "" {
+			// Never send the saved key to a different server than the one it was saved for.
+			cfg.APIKey = ""
+		}
+		cfg.BaseURL = norm
+	}
+	if m := strings.TrimSpace(req.Model); m != "" {
+		cfg.Model = m
+	}
+	if req.APIKey != "" {
+		cfg.APIKey = req.APIKey
 	}
 	if !cfg.Configured() {
 		middleware.AbortWithError(c, apperrors.BadRequest("llm_not_configured", "set base URL and model first"))
 		return
 	}
 	client := llm.NewClient(cfg)
-	ok := client.Ping(ctx)
-	c.JSON(http.StatusOK, gin.H{"ok": ok, "reachable": ok})
+	if err := client.Check(ctx); err != nil {
+		c.JSON(http.StatusOK, gin.H{"ok": false, "reachable": client.Ping(ctx), "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "reachable": true})
 }

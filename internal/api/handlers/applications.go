@@ -39,6 +39,17 @@ func (h *ApplicationsHandler) List(c *gin.Context) {
 	q := c.Query("q")
 	awaiting := c.Query("awaiting_reply") == "true" || c.Query("awaiting_reply") == "1"
 
+	sortField := c.DefaultQuery("sort", present.SortLastActivity)
+	if !present.ValidSortField(sortField) {
+		middleware.AbortWithError(c, apperrors.BadRequest("invalid_sort", "sort must be one of last_activity, applied_at, company, role, status"))
+		return
+	}
+	sortDir := c.DefaultQuery("dir", present.DefaultSortDir(sortField))
+	if sortDir != present.SortAsc && sortDir != present.SortDesc {
+		middleware.AbortWithError(c, apperrors.BadRequest("invalid_dir", "dir must be asc or desc"))
+		return
+	}
+
 	apps, err := h.Store.ListApplicationsFull(c.Request.Context(), status, q)
 	if err != nil {
 		middleware.AbortWithError(c, apperrors.Internal("failed to list applications: "+err.Error()))
@@ -57,6 +68,7 @@ func (h *ApplicationsHandler) List(c *gin.Context) {
 		}
 		out = append(out, j)
 	}
+	present.SortApplications(out, sortField, sortDir)
 	c.JSON(http.StatusOK, gin.H{"applications": out})
 }
 

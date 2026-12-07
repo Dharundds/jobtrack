@@ -11,7 +11,9 @@ func StatusFromEvent(eventType string) string {
 	case EventApplied, EventRecruiterOutreach:
 		return "applied"
 	case EventAcknowledged:
-		return "replied"
+		// An automatic "we received your application" is still just applied;
+		// "replied" is reserved for a person actually answering (manual or LLM review).
+		return "applied"
 	case EventInterviewInvite, EventAssessment:
 		return "interview"
 	case EventOffer:
@@ -55,6 +57,22 @@ type MessageActivity struct {
 	Direction  string
 	ReceivedAt time.Time
 	EventType  string
+	NoReply    bool // inbound from an automated sender nobody can answer
+}
+
+// IsNoReplySender reports whether a From header looks like an automated mailbox.
+func IsNoReplySender(from string) bool {
+	addr := strings.ToLower(emailAddress(from))
+	local := addr
+	if i := strings.Index(addr, "@"); i >= 0 {
+		local = addr[:i]
+	}
+	for _, marker := range []string{"noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "notification", "mailer-daemon", "autoreply", "auto-reply"} {
+		if strings.Contains(local, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func DeriveActivity(msgs []MessageActivity, events []EventDetails) ApplicationActivity {
@@ -93,7 +111,7 @@ func DeriveActivity(msgs []MessageActivity, events []EventDetails) ApplicationAc
 				last = m
 			}
 		}
-		if last.Direction == "out" {
+		if last.Direction == "out" || last.NoReply {
 			act.AwaitingMyReply = false
 		} else if last.Direction == "in" {
 			act.AwaitingMyReply = act.LastOutboundAt == nil || last.ReceivedAt.After(*act.LastOutboundAt)

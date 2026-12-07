@@ -97,7 +97,7 @@ export function LLMClassifyDialog({ open, onClose }: LLMClassifyDialogProps) {
         </h2>
         <p className="text-xs text-foreground-muted">
           Sync stores all matching Gmail and links your pipeline with rules only. Bulk LLM re-checks{" "}
-          <strong className="font-medium text-foreground">applications on the Board/Rows</strong>, not leftover
+          <strong className="font-medium text-foreground">applications list</strong>, not leftover
           unlinked mail.
         </p>
         {data?.unlinked_messages != null && data.unlinked_messages > 0 ? (

@@ -1,17 +1,13 @@
 import { NavLink } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Columns3,
-  List,
+  Briefcase,
   Settings,
   Radio,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/board", label: "Board", icon: Columns3 },
-  { to: "/applications", label: "Rows", icon: List },
+  { to: "/", label: "Applications", icon: Briefcase, end: true },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -22,15 +18,15 @@ function linkEnd(link: (typeof links)[number]) {
 export function Sidebar() {
   return (
     <aside
-      className="hidden w-52 shrink-0 flex-col bg-rail text-rail-foreground md:flex"
+      className="hidden w-52 shrink-0 flex-col border-r border-border bg-rail text-rail-foreground md:flex"
       aria-label="Main navigation"
     >
-      <div className="flex h-14 items-center gap-2.5 border-b border-white/10 px-4">
+      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
         <Radio className="h-5 w-5 text-accent" aria-hidden />
         <div>
           <span className="block text-sm font-semibold tracking-wide">jobtrack</span>
           <span className="font-data text-[10px] uppercase tracking-widest text-rail-muted">
-            local · read-only
+            self-hosted
           </span>
         </div>
       </div>
@@ -44,8 +40,8 @@ export function Sidebar() {
               cn(
                 "relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-white/10 text-rail-foreground"
-                  : "text-rail-muted hover:bg-white/5 hover:text-rail-foreground",
+                  ? "bg-accent/10 text-accent"
+                  : "text-rail-muted hover:bg-surface-muted hover:text-rail-foreground",
               )
             }
           >

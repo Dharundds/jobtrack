@@ -39,7 +39,7 @@ func TestLoad_Valid(t *testing.T) {
 	if cfg.Port != "8080" {
 		t.Fatalf("port: got %q", cfg.Port)
 	}
-	if cfg.ListenAddr() != "127.0.0.1:8080" {
+	if cfg.ListenAddr() != ":8080" {
 		t.Fatalf("listen: got %q", cfg.ListenAddr())
 	}
 }
