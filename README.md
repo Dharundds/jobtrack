@@ -1,6 +1,32 @@
 # jobtrack
 
-Self-hosted job application tracker: sync job-related Gmail, classify messages, and manage your pipeline in a web UI.
+**Tracks your job applications straight from Gmail.** Sync job-related email, let jobtrack classify it (applied, interview, offer, rejected), and see your whole pipeline in one place. Self-hosted, with no account and no cloud.
+
+> **Privacy:** jobtrack runs on your machine and stores everything in a local SQLite file. Gmail access is read-only and the refresh token is encrypted at rest. Your email never leaves your machine, except for the excerpts you choose to send to an LLM provider you configure (optional; a local model keeps everything on-device).
+
+<p align="center">
+  <img src="docs/screenshots/applications-light.png" alt="jobtrack applications page, light mode" width="49%">
+  <img src="docs/screenshots/applications-dark.png" alt="jobtrack applications page, dark mode" width="49%">
+</p>
+
+*Screenshots use the built-in fictional demo data.*
+
+## Try it in 30 seconds (no Gmail needed)
+
+Demo mode loads a throwaway database of made-up applications. Gmail sync and LLM actions are switched off, so nothing can touch a real mailbox.
+
+```bash
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080). Without Docker (needs Go and Node):
+
+```bash
+cd web && npm install && npm run build && cd ..
+make demo        # same as: DEMO_MODE=1 DB_PATH=./data/demo.db go run ./cmd/jobtrack
+```
+
+Demo mode refuses to seed a database that already holds a real Gmail account, so keep it on its own `DB_PATH`.
 
 **Stack:** Go (Gin, SQLite, Goose) · React (Vite, Tailwind, TanStack Query) · Gmail OAuth + API
 
@@ -9,7 +35,9 @@ Self-hosted job application tracker: sync job-related Gmail, classify messages, 
 - **Gmail OAuth** — Read-only access (`gmail.readonly`), encrypted refresh tokens in SQLite
 - **Sync** — Full sync (90-day window) and incremental sync via Gmail History API; manual **Sync now** from the UI
 - **Classification** — Regex rules for applied, rejection, interview, offer, recruiter outreach; filters for LinkedIn noise and weak rejections
-- **Applications** — List, kanban board (drag to update status), detail view with timeline and messages
+- **Applications** — One home page with status filters, a "needs attention" list (replies owed, upcoming interviews), sorting by activity or applied date, and a detail view with timeline and messages
+- **Optional LLM review** — Re-check classification and company/role extraction with any OpenAI-compatible model (local or hosted)
+- **Light and dark themes**
 - **Manual cleanup** — Split a message into its own application, remove unrelated mail, delete a listing (ignored messages are not re-grouped on sync)
 - **Settings** — Gmail search query, sync interval (stored in DB), classification rules CRUD
 - **Stats** — Totals, response rate, counts by status
@@ -125,7 +153,7 @@ Output: `web/dist/`.
 
 1. Open **Connect** / sign in with Google.
 2. After redirect, click **Sync now** in the top bar.
-3. Review **Board** or **Applications**.
+3. Review your pipeline on the **Applications** page.
 
 ### Troubleshooting by platform
 
@@ -170,6 +198,7 @@ Cloud providers receive email excerpts (subject, sender, body text); use a local
 | `SESSION_SECRET` | Yes | Base64 session signing secret (≥32 bytes decoded) |
 | `PORT` | No | HTTP port (default `8080`) |
 | `BIND_ALL` | No | `true` to listen on `0.0.0.0` (required in Docker; set in `docker-compose.yml`) |
+| `DEMO_MODE` | No | `1` runs on fictional seeded data; Google credentials and secrets are not required |
 | `FRONTEND_URL` | No | Post-login redirect in dev (default `http://localhost:5173`) |
 | `SYNC_INTERVAL_MINUTES` | No | Background sync interval at process start (default from env) |
 | `APP_ENV` | No | `dev` or `prod` |
@@ -187,6 +216,7 @@ On **Linux** and **macOS**, from the repo root:
 
 ```bash
 make dev      # go run ./cmd/jobtrack
+make demo     # fictional data, no Google setup
 make build    # bin/jobtrack
 make test     # go test ./...
 make vet      # go vet ./...
@@ -269,3 +299,7 @@ Install tooling:
 ## License
 
 No license file yet — add one before public distribution if you intend to open-source the project.
+
+## License
+
+[MIT](LICENSE). Release notes are in [CHANGELOG.md](CHANGELOG.md).

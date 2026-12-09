@@ -61,3 +61,17 @@ func TestListenAddr_BindAll(t *testing.T) {
 		t.Fatalf("bind all: got %q", cfg.ListenAddr())
 	}
 }
+
+func TestLoad_demoModeNeedsNoSecrets(t *testing.T) {
+	for _, k := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "TOKEN_ENC_KEY", "SESSION_SECRET"} {
+		t.Setenv(k, "")
+	}
+	t.Setenv("DEMO_MODE", "1")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.DemoMode || len(cfg.TokenEncKey) != 32 || len(cfg.SessionSecret) != 32 {
+		t.Fatalf("demo config not usable: %+v", cfg)
+	}
+}

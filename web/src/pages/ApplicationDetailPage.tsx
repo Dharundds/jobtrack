@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   useApplication,
+  useAuthStatus,
   useApplications,
   useDeleteApplication,
   useIgnoreMessage,
@@ -34,6 +35,7 @@ export function ApplicationDetailPage() {
   const deleteApp = useDeleteApplication();
   const splitMsg = useSplitMessage(id);
   const ignoreMsg = useIgnoreMessage(id);
+  const { data: auth } = useAuthStatus();
   const reviewLLM = useReviewApplicationLLM(id);
   const { toast } = useToast();
 
@@ -244,14 +246,16 @@ export function ApplicationDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant={data?.needs_llm_review ? "primary" : "secondary"}
-            onClick={onReviewLLM}
-            disabled={reviewLLM.isPending}
-            title="Requires LLM configured in Settings and LM Studio running"
-          >
-            {reviewLLM.isPending ? "Reviewing…" : "Review with LLM"}
-          </Button>
+          {auth?.demo ? null : (
+            <Button
+              variant={data?.needs_llm_review ? "primary" : "secondary"}
+              onClick={onReviewLLM}
+              disabled={reviewLLM.isPending}
+              title="Requires an LLM provider configured in Settings"
+            >
+              {reviewLLM.isPending ? "Reviewing…" : "Review with LLM"}
+            </Button>
+          )}
           <Button variant="danger" onClick={onDeleteListing} disabled={deleteApp.isPending}>
             Delete listing
           </Button>

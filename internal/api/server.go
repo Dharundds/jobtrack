@@ -80,15 +80,15 @@ func NewServer(cfg *config.Config, st *store.Store, worker *syncworker.Worker) *
 
 	protected := apiGroup.Group("")
 	protected.Use(middleware.RequireAccount(st))
-	protected.POST("/sync", syncH.Trigger)
+	protected.POST("/sync", middleware.BlockInDemo(cfg.DemoMode), syncH.Trigger)
 	protected.GET("/sync/status", syncH.Status)
 	protected.GET("/classify/llm/pending", classifyLLMH.Pending)
-	protected.POST("/classify/llm", classifyLLMH.Trigger)
+	protected.POST("/classify/llm", middleware.BlockInDemo(cfg.DemoMode), classifyLLMH.Trigger)
 
 	protected.GET("/applications", appsH.List)
 	protected.GET("/applications/:id", appsH.Get)
 	protected.PATCH("/applications/:id", appsH.Patch)
-	protected.POST("/applications/:id/review-llm", appsH.ReviewWithLLM)
+	protected.POST("/applications/:id/review-llm", middleware.BlockInDemo(cfg.DemoMode), appsH.ReviewWithLLM)
 	protected.DELETE("/applications/:id", appsH.Delete)
 	protected.POST("/applications/:id/messages/:mid/split", appsH.SplitMessage)
 	protected.DELETE("/applications/:id/messages/:mid", appsH.IgnoreMessage)
@@ -102,13 +102,13 @@ func NewServer(cfg *config.Config, st *store.Store, worker *syncworker.Worker) *
 
 	protected.GET("/stats", statsH.Get)
 	protected.GET("/settings", settingsH.Get)
-	protected.PATCH("/settings", settingsH.Patch)
-	protected.POST("/settings/llm/test", settingsH.TestLLM)
+	protected.PATCH("/settings", middleware.BlockInDemo(cfg.DemoMode), settingsH.Patch)
+	protected.POST("/settings/llm/test", middleware.BlockInDemo(cfg.DemoMode), settingsH.TestLLM)
 
 	authRoutes := r.Group("/auth")
-	authRoutes.GET("/login", authH.Login)
+	authRoutes.GET("/login", middleware.BlockInDemo(cfg.DemoMode), authH.Login)
 	authRoutes.GET("/callback", authH.Callback)
-	authRoutes.POST("/logout", authH.Logout)
+	authRoutes.POST("/logout", middleware.BlockInDemo(cfg.DemoMode), authH.Logout)
 
 	serveSPA(r, envOr("WEB_DIST", "web/dist"))
 

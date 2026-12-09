@@ -11,6 +11,8 @@ export type AuthStatus = {
   connected: boolean;
   email?: string;
   last_synced_at?: string;
+  /** Server is running on fictional demo data; Gmail and LLM actions are off. */
+  demo?: boolean;
 };
 
 export type Application = {

@@ -29,6 +29,7 @@ type AuthHandler struct {
 type authStatusResponse struct {
 	Connected bool   `json:"connected"`
 	Email     string `json:"email,omitempty"`
+	Demo      bool   `json:"demo,omitempty"`
 }
 
 func (h *AuthHandler) Status(c *gin.Context) {
@@ -45,6 +46,7 @@ func (h *AuthHandler) Status(c *gin.Context) {
 	c.JSON(http.StatusOK, authStatusResponse{
 		Connected: acc.EncRefreshToken != "",
 		Email:     acc.Email,
+		Demo:      h.Cfg.DemoMode,
 	})
 }
 

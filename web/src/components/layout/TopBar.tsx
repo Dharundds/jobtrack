@@ -3,7 +3,7 @@ import { Bot, Loader2, RefreshCw, Search, Sun, Moon } from "lucide-react";
 import { AuthAccountButton } from "@/components/AuthAccountButton";
 import { LLMClassifyDialog } from "@/components/LLMClassifyDialog";
 import { Button } from "@/components/ui/Button";
-import { useSyncStatus, useTriggerSync } from "@/api/hooks";
+import { useAuthStatus, useSyncStatus, useTriggerSync } from "@/api/hooks";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
 import { useTheme } from "@/lib/theme";
@@ -17,6 +17,8 @@ type TopBarProps = {
 export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
   const { resolved, toggle } = useTheme();
   const { data: sync } = useSyncStatus();
+  const { data: auth } = useAuthStatus();
+  const demo = Boolean(auth?.demo);
   const triggerSync = useTriggerSync();
   const { toast } = useToast();
   const [llmDialogOpen, setLlmDialogOpen] = useState(false);
@@ -66,7 +68,13 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <AuthAccountButton />
+          {demo ? (
+            <span className="hidden h-9 items-center rounded-md border border-accent/40 bg-accent/10 px-3 text-sm font-medium text-accent sm:inline-flex">
+              Demo data
+            </span>
+          ) : (
+            <AuthAccountButton />
+          )}
 
           <div className="hidden flex-col items-end font-data text-[10px] leading-tight text-foreground-muted lg:flex">
             {llmClassifying ? (
@@ -103,6 +111,8 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
             ) : null}
           </div>
 
+          {demo ? null : (
+            <>
           <Button
             variant="secondary"
             size="md"
@@ -128,6 +138,9 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
             )}
             <span className="hidden sm:inline">Sync</span>
           </Button>
+
+            </>
+          )}
 
           <button
             type="button"

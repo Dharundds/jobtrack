@@ -36,3 +36,14 @@ func AccountFromContext(c *gin.Context) (*store.Account, bool) {
 	acc, ok := v.(*store.Account)
 	return acc, ok
 }
+
+// BlockInDemo rejects requests that would reach Gmail or an LLM provider when demo mode is on.
+func BlockInDemo(demo bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if demo {
+			AbortWithError(c, apperrors.BadRequest("demo_mode", "this action is disabled in demo mode"))
+			return
+		}
+		c.Next()
+	}
+}

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 	"fmt"
 	"os"
@@ -25,6 +26,8 @@ type Config struct {
 	FrontendURL        string
 	GmailUnitsPerMin   int
 	GmailConcurrency   int
+	// DemoMode runs against a seeded fake dataset with Gmail and LLM actions disabled.
+	DemoMode bool
 }
 
 func Load() (*Config, error) {
@@ -41,6 +44,13 @@ func Load() (*Config, error) {
 		FrontendURL:       envOr("FRONTEND_URL", defaultFrontendURL(envOr("APP_ENV", "dev"))),
 		GmailUnitsPerMin:  envIntOr("GMAIL_UNITS_PER_MIN", 2500),
 		GmailConcurrency:  envIntOr("GMAIL_CONCURRENCY", 3),
+	}
+	cfg.DemoMode = isTruthy(os.Getenv("DEMO_MODE"))
+	if cfg.DemoMode {
+		if err := cfg.demoDefaults(); err != nil {
+			return nil, err
+		}
+		return cfg, cfg.validateCommon()
 	}
 
 	var missing []string
@@ -82,18 +92,8 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("missing required environment variables: %s (copy .env.example to .env)", strings.Join(missing, ", "))
 	}
 
-	if cfg.AppEnv != "dev" && cfg.AppEnv != "prod" {
-		return nil, fmt.Errorf("APP_ENV must be dev or prod, got %q", cfg.AppEnv)
-	}
-	if cfg.LogFormat != "json" && cfg.LogFormat != "console" {
-		return nil, fmt.Errorf("LOG_FORMAT must be json or console, got %q", cfg.LogFormat)
-	}
-
-	if cfg.GmailUnitsPerMin < 1 {
-		return nil, fmt.Errorf("GMAIL_UNITS_PER_MIN must be >= 1, got %d", cfg.GmailUnitsPerMin)
-	}
-	if cfg.GmailConcurrency < 1 {
-		return nil, fmt.Errorf("GMAIL_CONCURRENCY must be >= 1, got %d", cfg.GmailConcurrency)
+	if err := cfg.validateCommon(); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil
@@ -175,4 +175,35 @@ func (c *Config) FrontendConnectURL(query string) string {
 		return path
 	}
 	return base + path
+}
+
+// validateCommon checks settings shared by normal and demo mode.
+func (c *Config) validateCommon() error {
+	if c.AppEnv != "dev" && c.AppEnv != "prod" {
+		return fmt.Errorf("APP_ENV must be dev or prod, got %q", c.AppEnv)
+	}
+	if c.LogFormat != "json" && c.LogFormat != "console" {
+		return fmt.Errorf("LOG_FORMAT must be json or console, got %q", c.LogFormat)
+	}
+
+	if c.GmailUnitsPerMin < 1 {
+		return fmt.Errorf("GMAIL_UNITS_PER_MIN must be >= 1, got %d", c.GmailUnitsPerMin)
+	}
+	if c.GmailConcurrency < 1 {
+		return fmt.Errorf("GMAIL_CONCURRENCY must be >= 1, got %d", c.GmailConcurrency)
+	}
+
+	return nil
+}
+
+// demoDefaults fills throwaway secrets so demo mode needs no Google credentials.
+func (c *Config) demoDefaults() error {
+	for _, dst := range []*[]byte{&c.TokenEncKey, &c.SessionSecret} {
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		*dst = b
+	}
+	return nil
 }
