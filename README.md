@@ -42,12 +42,42 @@ Demo mode refuses to seed a database that already holds a real Gmail account, so
 - **Settings** — Gmail search query, sync interval (stored in DB), classification rules CRUD
 - **Stats** — Totals, response rate, counts by status
 
+## Set up Google OAuth (one time)
+
+jobtrack reads your mailbox through the Gmail API, so you create your own free OAuth client in Google Cloud. Nothing is shared with anyone else, and the app stays in "Testing" mode for personal use.
+
+1. **Create a project.** Open the [Google Cloud console](https://console.cloud.google.com/), click the project picker, then **New project**. Name it anything (for example `jobtrack`).
+2. **Enable the Gmail API.** Go to **APIs & Services → Library**, search for **Gmail API** and click **Enable**.
+3. **Configure the consent screen.** Go to **APIs & Services → OAuth consent screen** (shown as **Google Auth Platform** in newer consoles) and click **Get started**.
+   - App name: `jobtrack`. User support email: your address.
+   - Audience: **External**. Contact email: your address. Accept the policy and create.
+4. **Add the Gmail scope.** Open **Data Access** (or **Scopes** on the older screen), click **Add or remove scopes**, search for `gmail.readonly` (`https://www.googleapis.com/auth/gmail.readonly`), tick it, then save. jobtrack only needs read access.
+5. **Add yourself as a test user.** Open **Audience** (or **Test users** on the older screen), make sure the publishing status is **Testing**, click **Add users**, enter the Gmail address you want to track, and save. Only addresses on this list can sign in while the app is in Testing mode, and Google allows up to 100.
+6. **Create the OAuth client.** Go to **Clients** (or **Credentials → Create credentials → OAuth client ID**) and choose:
+   - Application type: **Web application**
+   - Name: `jobtrack`
+   - **Authorized redirect URIs:** add `http://localhost:8080/auth/callback`
+   - If you run it somewhere else, also add that exact URL, for example `https://jobtrack.example.com/auth/callback`. It must match `GOOGLE_REDIRECT_URL` character for character, including `http` or `https` and the port.
+7. **Copy the credentials.** Click **Create** and copy the **Client ID** and **Client secret** into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Treat the secret like a password and never commit it.
+
+**What to expect in Testing mode**
+
+- On first sign-in Google shows **"Google hasn't verified this app"**. That is normal for your own project. Click **Advanced → Go to jobtrack (unsafe)** and continue, since you wrote the app and own the project.
+- Google expires refresh tokens for apps in Testing mode after **7 days**. When sync stops with an authorization error, click **Connect Gmail** again. Publishing the app removes the limit, but Google then requires verification for the `gmail.readonly` scope, which is usually not worth it for personal use.
+
+| Error | Cause and fix |
+|-------|---------------|
+| `redirect_uri_mismatch` | The redirect URI in the Cloud console differs from `GOOGLE_REDIRECT_URL`. Make them identical. |
+| `access_denied` / "app not verified" and no way past it | Your address is not in the **Test users** list. Add it in step 5. |
+| `invalid_grant` or sync stops after about a week | Testing-mode token expired. Reconnect Gmail. |
+| "Gmail API has not been used in project…" | Enable the Gmail API in step 2, wait a minute and retry. |
+
 ## Prerequisites
 
 - Go **1.27+**
 - Node.js **20+** (for the web UI in dev)
-- A [Google Cloud](https://console.cloud.google.com/) project with **Gmail API** enabled and an **OAuth 2.0 Web client**
-- Authorized redirect URI: `http://localhost:8080/auth/callback` (dev)
+- A [Google Cloud](https://console.cloud.google.com/) project with **Gmail API** enabled and an **OAuth 2.0 Web client** ([setup steps](#set-up-google-oauth-one-time))
+- Authorized redirect URI: `http://localhost:8080/auth/callback` (dev). See [Set up Google OAuth](#set-up-google-oauth-one-time) for the full steps, including adding yourself as a test user
 
 ## Quick start
 
