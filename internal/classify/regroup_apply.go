@@ -24,14 +24,15 @@ func BuildRegroupPlan(ctx context.Context, st *store.Store) (RegroupPlan, []stor
 	rm := make([]RegroupMsg, len(rows))
 	for i, m := range rows {
 		rm[i] = RegroupMsg{ID: m.ID, AppID: m.ApplicationID, From: m.From, Subject: m.Subject,
-			EventType: m.EventType, ReceivedAt: m.ReceivedAt}
+			EventType: m.EventType, ReceivedAt: m.ReceivedAt,
+			Body: m.Body, Direction: m.Direction, ThreadID: m.ThreadID}
 	}
 	return PlanRegroup(ra, rm), apps, nil
 }
 
 // ApplyRegroupPlan writes the plan and recomputes status for touched applications.
 func ApplyRegroupPlan(ctx context.Context, st *store.Store, plan RegroupPlan) error {
-	ops := store.RegroupOps{Assign: plan.Assign, DeleteEmpty: plan.DeleteEmpty}
+	ops := store.RegroupOps{Assign: plan.Assign, DeleteEmpty: plan.DeleteEmpty, Ignore: plan.Ignore, Reclassify: plan.Reclassify}
 	for _, n := range plan.NewApps {
 		ops.NewApps = append(ops.NewApps, store.RegroupNewApp{TempID: n.TempID, Company: n.Company, Role: n.Role})
 	}

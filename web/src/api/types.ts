@@ -170,11 +170,11 @@ export type CreateRuleInput = {
 
 export type PatchRuleInput = Partial<CreateRuleInput>;
 
-export type RegroupLine = { kind: "move" | "merge" | "rename" | "delete" | "create"; text: string; detail?: string };
+export type RegroupLine = { kind: "move" | "merge" | "rename" | "delete" | "create" | "remove" | "status"; text: string; detail?: string };
 
 export type RegroupResult = {
   dry_run: boolean;
   empty: boolean;
-  summary: { messages_moved: number; merges: number; new: number; renames: number; deleted: number };
+  summary: { messages_moved: number; merges: number; new: number; renames: number; deleted: number; ignored: number; reclassified: number };
   lines: RegroupLine[];
 };

@@ -10,8 +10,8 @@ export function MaintenanceSettings() {
 
   return (
     <SectionCard
-      title="Regroup applications"
-      description="Repairs existing rows after grouping fixes: moves interview invites that landed under the wrong company, merges rounds of the same company into one application, and removes applications left empty. Notes and manual status are kept."
+      title="Clean up applications"
+      description="Repairs existing rows after grouping fixes: moves interview invites that landed under the wrong company, merges duplicates of the same company into one application, detaches job alerts and unrelated mail, fixes garbled names and missed rejections, and removes applications left empty. Notes and manual status are kept."
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={regroup.isPending} onClick={() => regroup.mutate(true)}>
@@ -25,7 +25,7 @@ export function MaintenanceSettings() {
               regroup.mutate(false, {
                 onSuccess: (r) =>
                   toast(
-                    `Regrouped: ${r.summary.merges} merged, ${r.summary.messages_moved} messages moved, ${r.summary.deleted} removed`,
+                    `Cleaned up: ${r.summary.merges} merged, ${r.summary.messages_moved} moved, ${r.summary.ignored} emails detached, ${r.summary.reclassified} statuses fixed, ${r.summary.deleted} removed`,
                   ),
                 onError: (e) => toast(e.message, "error"),
               })

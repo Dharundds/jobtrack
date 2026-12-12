@@ -14,6 +14,8 @@ type RegroupOps struct {
 	Merges      []RegroupMerge
 	Renames     []RegroupRename
 	DeleteEmpty []int64
+	Ignore      []int64 // messages to detach and never re-group
+	Reclassify  map[int64]string
 }
 
 type RegroupNewApp struct {
@@ -41,12 +43,15 @@ type RegroupMessage struct {
 	Subject       string
 	EventType     string
 	ReceivedAt    time.Time
+	Body          string
+	Direction     string
+	ThreadID      string
 }
 
 // ListRegroupMessages returns linked, non-ignored messages.
 func (s *Store) ListRegroupMessages(ctx context.Context) ([]RegroupMessage, error) {
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT id, application_id, from_addr, subject, event_type, received_at
+		SELECT id, application_id, from_addr, subject, event_type, received_at, body_excerpt, direction, thread_id
 		FROM messages WHERE application_id IS NOT NULL AND ignored = 0
 		ORDER BY received_at ASC, id ASC
 	`)
@@ -58,7 +63,7 @@ func (s *Store) ListRegroupMessages(ctx context.Context) ([]RegroupMessage, erro
 	for rows.Next() {
 		var m RegroupMessage
 		var at string
-		if err := rows.Scan(&m.ID, &m.ApplicationID, &m.From, &m.Subject, &m.EventType, &at); err != nil {
+		if err := rows.Scan(&m.ID, &m.ApplicationID, &m.From, &m.Subject, &m.EventType, &at, &m.Body, &m.Direction, &m.ThreadID); err != nil {
 			return nil, err
 		}
 		m.ReceivedAt, _ = time.Parse(time.RFC3339, at)
@@ -113,6 +118,44 @@ func (s *Store) ApplyRegroup(ctx context.Context, ops RegroupOps) ([]int64, erro
 		touched[target] = struct{}{}
 	}
 
+	for id, event := range ops.Reclassify {
+		var appID sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT application_id FROM messages WHERE id = ?`, id).Scan(&appID); err != nil {
+			if err == sql.ErrNoRows {
+				continue
+			}
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE messages SET event_type = ?, classified_by = 'rule' WHERE id = ?`, event, id); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE events SET type = ? WHERE message_id = ?`, event, id); err != nil {
+			return nil, err
+		}
+		if appID.Valid {
+			touched[appID.Int64] = struct{}{}
+		}
+	}
+
+	for _, id := range ops.Ignore {
+		var appID sql.NullInt64
+		if err := tx.QueryRowContext(ctx, `SELECT application_id FROM messages WHERE id = ?`, id).Scan(&appID); err != nil {
+			if err == sql.ErrNoRows {
+				continue
+			}
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE message_id = ?`, id); err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE messages SET application_id = NULL, ignored = 1, classified_by = 'job_alert' WHERE id = ?`, id); err != nil {
+			return nil, err
+		}
+		if appID.Valid {
+			touched[appID.Int64] = struct{}{}
+		}
+	}
+
 	for _, m := range ops.Merges {
 		if err := mergeInto(ctx, tx, m, now); err != nil {
 			return nil, err
@@ -151,6 +194,16 @@ func (s *Store) ApplyRegroup(ctx context.Context, ops RegroupOps) ([]int64, erro
 			return nil, err
 		}
 		delete(touched, id)
+	}
+	// Merged or deleted applications no longer exist to recompute.
+	for id := range touched {
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE id = ?`, id).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			delete(touched, id)
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

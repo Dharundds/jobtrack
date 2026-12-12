@@ -1,6 +1,7 @@
 package classify
 
 import (
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +26,9 @@ type RegroupMsg struct {
 	Subject    string
 	EventType  string
 	ReceivedAt time.Time
+	Body       string // empty when unknown; such mail is never judged unrelated
+	Direction  string
+	ThreadID   string
 }
 
 // PlannedApp is a new application the plan creates. TempID is negative and only
@@ -55,12 +59,14 @@ type RegroupPlan struct {
 	Merges      []AppMerge
 	Renames     []AppRename
 	DeleteEmpty []int64
+	Ignore      []int64          // alerts and unrelated mail to detach for good
+	Reclassify  map[int64]string // message id -> corrected event type
 }
 
 // Empty reports whether the plan changes nothing.
 func (p RegroupPlan) Empty() bool {
 	return len(p.NewApps) == 0 && len(p.Assign) == 0 && len(p.Merges) == 0 &&
-		len(p.Renames) == 0 && len(p.DeleteEmpty) == 0
+		len(p.Renames) == 0 && len(p.DeleteEmpty) == 0 && len(p.Ignore) == 0 && len(p.Reclassify) == 0
 }
 
 type wApp struct {
@@ -93,10 +99,77 @@ func PlanRegroup(apps []RegroupApp, msgs []RegroupMsg) RegroupPlan {
 		order = append(order, w)
 	}
 	cur := make([]int64, len(msgs)) // current working app per message
+	var ignore []int64
 	for i, m := range msgs {
+		if IsJobAlert(m.From, m.Subject) {
+			ignore = append(ignore, m.ID)
+			continue
+		}
 		if w, ok := byID[m.AppID]; ok {
 			w.msgs = append(w.msgs, i)
 			cur[i] = m.AppID
+		}
+	}
+
+	// Listings built from mail that was never about an application, and stray
+	// mail inside real ones. Anything the user touched is left alone.
+	for _, a := range order {
+		if a.overridden || strings.TrimSpace(a.notes) != "" {
+			continue
+		}
+		threads, domains := map[string]bool{}, map[string]bool{}
+		var strays []int
+		for _, i := range a.msgs {
+			if isJobMail(msgs[i]) {
+				threads[msgs[i].ThreadID] = true
+				domains[senderDomain(msgs[i].From)] = true
+			} else {
+				strays = append(strays, i)
+			}
+		}
+		for _, i := range strays {
+			m := msgs[i]
+			if len(strays) < len(a.msgs) && ((m.ThreadID != "" && threads[m.ThreadID]) || domains[senderDomain(m.From)]) {
+				continue
+			}
+			ignore = append(ignore, m.ID)
+			a.msgs = removeIdx(a.msgs, i)
+			cur[i] = 0
+		}
+	}
+
+	// Rejections stored as something else. msgs is copied so callers keep theirs.
+	msgs = append([]RegroupMsg(nil), msgs...)
+	reclassify := map[int64]string{}
+	for _, a := range order {
+		if a.overridden {
+			continue
+		}
+		for _, i := range a.msgs {
+			m := msgs[i]
+			if m.Direction == "in" && m.EventType != EventRejected && m.Body != "" && IsClearRejection(m.Subject+"\n"+m.Body) {
+				msgs[i].EventType = EventRejected
+				reclassify[m.ID] = EventRejected
+			}
+		}
+	}
+
+	// Company and role that are plainly fragments of a sentence are read again.
+	for _, a := range order {
+		if len(a.msgs) == 0 {
+			continue
+		}
+		if a.company == "" || isFragmentCompany(a.company) {
+			a.company = ""
+			for _, i := range a.msgs {
+				if c := ExtractCompany(msgs[i].From, msgs[i].Subject, msgs[i].Body); c != "" {
+					a.company = c
+					break
+				}
+			}
+		}
+		if a.role != "" && CleanRole(a.role) != a.role {
+			a.role = CleanRole(a.role)
 		}
 	}
 
@@ -213,7 +286,13 @@ func PlanRegroup(apps []RegroupApp, msgs []RegroupMsg) RegroupPlan {
 			}
 			win := cl[0]
 			for _, a := range cl[1:] {
-				if (a.real && !win.real) || (a.real == win.real && len(a.msgs) > len(win.msgs)) {
+				// Keep the listing whose stored name was right, not one just repaired.
+				named := func(w *wApp) bool { return w.origCo != "" && !isFragmentCompany(w.origCo) }
+				better := len(a.msgs) > len(win.msgs)
+				if named(a) != named(win) {
+					better = named(a)
+				}
+				if (a.real && !win.real) || (a.real == win.real && better) {
 					win = a
 				}
 			}
@@ -235,7 +314,7 @@ func PlanRegroup(apps []RegroupApp, msgs []RegroupMsg) RegroupPlan {
 	}
 
 	// Emit.
-	plan := RegroupPlan{Assign: map[int64]int64{}}
+	plan := RegroupPlan{Assign: map[int64]int64{}, Ignore: ignore, Reclassify: reclassify}
 	survivingTemp := map[int64]bool{}
 	for i, m := range msgs {
 		if cur[i] != m.AppID && cur[i] != 0 {
@@ -415,4 +494,23 @@ func subset(a, b map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+func isJobMail(m RegroupMsg) bool {
+	return m.Direction == "out" || m.Body == "" || HasJobContext(m.From, m.Subject, m.Body)
+}
+
+func senderDomain(from string) string {
+	addr := strings.ToLower(emailAddress(from))
+	_, domain, _ := strings.Cut(addr, "@")
+	return domain
+}
+
+var fragmentCompanyRe = regexp.MustCompile(`(?i)(^https?$|://|careers page|^(in|our|this|that|your) | position\b)`)
+
+// isFragmentCompany is deliberately narrower than isPlausibleCompanyName: a
+// stored name is only replaced when it is obviously a piece of a sentence, so
+// real names such as "Media.net" are left alone.
+func isFragmentCompany(c string) bool {
+	return fragmentCompanyRe.MatchString(c)
 }

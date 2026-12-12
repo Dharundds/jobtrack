@@ -146,10 +146,25 @@ export function useRegroupApplications() {
       }),
     onSuccess: (res) => {
       if (!res.dry_run) {
+        qc.invalidateQueries({ queryKey: ["regroup-preview"] });
         qc.invalidateQueries({ queryKey: ["applications"] });
         qc.invalidateQueries({ queryKey: queryKeys.stats });
       }
     },
+  });
+}
+
+/** What a regroup would change. Always a dry run, so it is safe to load on any page. */
+export function useRegroupPreview(enabled: boolean) {
+  return useQuery({
+    queryKey: ["regroup-preview"] as const,
+    queryFn: () =>
+      apiFetch<RegroupResult>("/api/applications/regroup", {
+        method: "POST",
+        body: JSON.stringify({ dry_run: true }),
+      }),
+    staleTime: 5 * 60_000,
+    enabled,
   });
 }
 

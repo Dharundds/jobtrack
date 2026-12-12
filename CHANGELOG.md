@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Home page notice when there are duplicate applications or job-alert emails to clean up.
+- Job-alert mail (LinkedIn suggestions, Indeed and Naukri alerts) is no longer linked to applications; the clean-up tool detaches what is already there.
 - Stop button for a running bulk LLM review; finished results are kept.
 - "Ghosted" filter and follow-up hint for applications with no reply in 14 days or more.
 - Demo mode (`DEMO_MODE=1`, `make demo`, `docker-compose.demo.yml`) with fictional data; no Google setup needed.
@@ -16,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - Docker image that serves the built UI from the backend.
 
 ### Fixed
+- Bills, bank notices and newsletters no longer create applications. The clean-up tool removes those already created and repairs garbled company and role names.
 - Message text was lost for emails with nested MIME parts (common from hiring systems), so rejections could be missed. The next sync re-reads affected messages once.
 - A later acknowledgement no longer moves an application back from interview, offer or rejected.
 

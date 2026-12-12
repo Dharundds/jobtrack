@@ -78,7 +78,22 @@ func (p *Processor) RunMessages(ctx context.Context, accountEmail string, msgs [
 		if !ok {
 			continue
 		}
+		if IsJobAlert(m.FromAddr, m.Subject) {
+			continue
+		}
+		// Unrelated mail may continue a known thread, but never starts or joins by company.
+		jobMail := m.Direction == "out" || m.BodyExcerpt == "" || HasJobContext(m.FromAddr, m.Subject, m.BodyExcerpt)
+		if !jobMail {
+			if _, known := threadMap[m.ThreadID]; !known {
+				if _, found, _ := p.store.ApplicationIDByThread(ctx, m.ThreadID); !found {
+					continue
+				}
+			}
+		}
 		in := emailInputFromMessage(m, accountEmail)
+		if m.Direction == "in" && jobMail && IsClearRejection(m.Subject+"\n"+m.BodyExcerpt) {
+			res.EventType = EventRejected
+		}
 		res = RefineResult(in, res)
 		if res.Company == "" || res.Role == "" {
 			if c := ExtractCompany(m.FromAddr, m.Subject, m.BodyExcerpt); res.Company == "" {

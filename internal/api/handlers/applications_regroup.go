@@ -12,7 +12,8 @@ import (
 )
 
 type regroupRequest struct {
-	DryRun bool `json:"dry_run"`
+	// DryRun must be explicitly false to change anything.
+	DryRun *bool `json:"dry_run"`
 }
 
 type regroupLine struct {
@@ -28,6 +29,7 @@ func (h *ApplicationsHandler) Regroup(c *gin.Context) {
 		middleware.AbortWithError(c, apperrors.BadRequest("invalid_body", err.Error()))
 		return
 	}
+	dryRun := req.DryRun == nil || *req.DryRun
 	ctx := c.Request.Context()
 	plan, apps, err := classify.BuildRegroupPlan(ctx, h.Store)
 	if err != nil {
@@ -91,29 +93,54 @@ func (h *ApplicationsHandler) Regroup(c *gin.Context) {
 	for _, r := range plan.Renames {
 		lines = append(lines, regroupLine{Kind: "rename", Text: label[r.ID] + "  →  " + r.Company + roleSuffix(r.Role)})
 	}
+	if len(plan.Ignore) > 0 {
+		drop := map[int64]bool{}
+		for _, id := range plan.Ignore {
+			drop[id] = true
+		}
+		for _, m := range msgs {
+			if drop[m.ID] {
+				lines = append(lines, regroupLine{Kind: "remove", Text: label[m.ApplicationID] + "  ✕  " + m.Subject, Detail: ignoreReason(m.From, m.Subject)})
+			}
+		}
+	}
+	for _, m := range msgs {
+		if event, ok := plan.Reclassify[m.ID]; ok {
+			lines = append(lines, regroupLine{Kind: "status", Text: label[m.ApplicationID] + "  →  " + event, Detail: m.Subject})
+		}
+	}
 	for _, id := range plan.DeleteEmpty {
 		lines = append(lines, regroupLine{Kind: "delete", Text: label[id], Detail: "no messages left"})
 	}
 
 	resp := gin.H{
-		"dry_run": req.DryRun,
+		"dry_run": dryRun,
 		"summary": gin.H{
 			"messages_moved": len(plan.Assign),
 			"merges":         len(plan.Merges),
 			"new":            len(plan.NewApps),
 			"renames":        len(plan.Renames),
 			"deleted":        len(plan.DeleteEmpty),
+			"ignored":        len(plan.Ignore),
+			"reclassified":   len(plan.Reclassify),
 		},
 		"lines": lines,
 		"empty": plan.Empty(),
 	}
-	if !req.DryRun && !plan.Empty() {
+	if !dryRun && !plan.Empty() {
 		if err := classify.ApplyRegroupPlan(ctx, h.Store, plan); err != nil {
 			middleware.AbortWithError(c, apperrors.Internal("regroup failed: "+err.Error()))
 			return
 		}
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+func ignoreReason(from, subject string) string {
+	if classify.IsJobAlert(from, subject) {
+		return "job alert"
+	}
+	return "not about an application"
 }
 
 func pluralMessages(n int) string {

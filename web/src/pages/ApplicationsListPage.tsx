@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
+import { CleanupNotice } from "@/components/CleanupNotice";
 import { useAppOutletContext } from "@/lib/layout-context";
 import { formatDate, formatRelative } from "@/lib/dates";
 import { STATUS_COLORS, STATUS_LABELS } from "@/lib/status";
@@ -142,6 +143,8 @@ export function ApplicationsListPage() {
           </Button>
         </div>
       </header>
+
+      <CleanupNotice />
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />

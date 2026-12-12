@@ -11,7 +11,7 @@ import (
 
 // Phrases that only a rejection uses. Deliberately narrower than the seeded
 // rules, which match "unfortunately" and would hit many acknowledgements.
-var clearRejectionRe = regexp.MustCompile(`(?i)((will not|won't) be (moving forward|proceeding)|not (to )?(be )?(mov(e|ing)|proceed(ing)?) (forward|further|with your)|not to (move|proceed)|regret to inform|(mov(e|ing)|proceed(ing)?) (forward )?with (an)?other (candidate|applicant)|pursue (an)?other (candidate|applicant)|decided to pursue other|(identified|selected|chosen) another candidate|(you have|you were|you are|you've) not been selected|no longer (being )?(under )?consider(ation|ed|ing)|position has (now )?been filled)`)
+var clearRejectionRe = regexp.MustCompile(`(?i)((will not|won't) be (moving forward|proceeding)|not (to )?(be )?(mov(e|ing)|proceed(ing)?) (forward|further|with your)|not to (move|proceed)|regret to inform|(mov(e|ing)|proceed(ing)?) (forward )?with (an)?other (candidate|applicant)|pursue (an)?other (candidate|applicant)|decided to pursue other|(identified|selected|chosen) another candidate|(you have|you were|you are|you've) not been selected|no longer (being )?(under )?consider(ation|ed|ing)|position has (now )?been filled|proceed with others\b|received other applicants|we('ve| have) decided that,? while)`)
 
 var sentenceSplitRe = regexp.MustCompile(`[.!?\n]+`)
 

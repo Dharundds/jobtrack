@@ -149,7 +149,10 @@ func ExtractCompany(from, subject, body string) string {
 			return c
 		}
 	}
-	if c := extractCompanyFromText(body); c != "" {
+	if c := companyFromWorkday(from); c != "" {
+		return c
+	}
+	if c := extractCompanyFromText(body); c != "" && startsProper(c) {
 		return c
 	}
 	if m := reTeamSignature.FindStringSubmatch(body); len(m) > 1 {
@@ -324,6 +327,14 @@ func isPlausibleCompanyName(s string) bool {
 			return false
 		}
 	}
+	for _, junk := range []string{"http", "://", "careers page", " position", " account"} {
+		if strings.Contains(lower, junk) {
+			return false
+		}
+	}
+	if strings.HasPrefix(lower, "in ") {
+		return false
+	}
 	if strings.ContainsAny(s, ".?!;") {
 		return false
 	}
@@ -362,11 +373,11 @@ func isATSBrandName(name string) bool {
 			return true
 		}
 	}
-	return n == "greenhouse" || n == "lever" || n == "ashby" || n == "workday" ||
+	return n == "greenhouse" || n == "lever" || strings.HasPrefix(n, "recruitee") || n == "ashby" || n == "workday" ||
 		strings.Contains(n, "workday notification") || strings.HasPrefix(n, "myworkday")
 }
 
-func ExtractRole(subject, body string) string {
+func extractRoleRaw(subject, body string) string {
 	subject = stripSubjectPrefixes(subject)
 	if title := calendarTitle(subject); title != "" {
 		if r := roleFromCalendarTitle(title); r != "" {
@@ -515,4 +526,75 @@ func DetectDirection(from, accountEmail string, labelIDs []string) string {
 		return "out"
 	}
 	return "in"
+}
+
+// startsProper is true for names taken from prose that look like names.
+func startsProper(s string) bool {
+	for _, r := range s {
+		return unicode.IsUpper(r) || unicode.IsDigit(r)
+	}
+	return false
+}
+
+// companyFromWorkday reads the employer from a Workday tenant address.
+func companyFromWorkday(from string) string {
+	addr := strings.ToLower(emailAddress(from))
+	local, ok := strings.CutSuffix(addr, "@myworkday.com")
+	if !ok || local == "" || strings.ContainsAny(local, ".-_+") || strings.Contains(local, "workday") || strings.Contains(local, "noreply") {
+		return ""
+	}
+	// "workday-no-reply f5" names the company better than the tenant "ffive".
+	name := displayName(from)
+	if rest, found := strings.CutPrefix(strings.ToLower(name), "workday-no-reply "); found && rest != "" {
+		return strings.ToUpper(rest[:1]) + rest[1:]
+	}
+	return strings.ToUpper(local[:1]) + local[1:]
+}
+
+var (
+	roleLabelRe = regexp.MustCompile(`(?i)\s*(employment type|job location|interview mode|experience|location)\s*:.*$`)
+	roleTailRe  = regexp.MustCompile(`(?i)\s+(and while|and we|and after)\b.*$`)
+	roleLeadRe  = regexp.MustCompile(`(?i)^(the )?(position|role)( of)?\s+`)
+	// "your interest in the X", "applying to our X": the title follows the lead-in.
+	roleProseRe  = regexp.MustCompile(`(?i)^.*?\b(interest (in|regarding)|apply(ing)? (to|for)|application (to|for)|speak with us about)(\s+|$)`)
+	roleArticle  = regexp.MustCompile(`(?i)^(the|a|an|our)\s+`)
+	roleSuffixRe = regexp.MustCompile(`(?i)\s+(role|position)\b.*$`)
+	roleAtRe     = regexp.MustCompile(`\s+at [A-Z][\w.&-]*$`)
+	roleWordRe   = regexp.MustCompile(`(?i)(engineer|developer|analyst|manager|lead|architect|designer|scientist|intern|consultant|specialist|\bsde\b)`)
+	roleNoiseRe  = regexp.MustCompile(`(?i)(subject:|r-\d{5,}|\bthis job\b)`)
+)
+
+// CleanRole trims prose around a job title and returns "" when what is left is
+// not a title.
+func CleanRole(role string) string {
+	r := strings.TrimSpace(role)
+	r = roleLabelRe.ReplaceAllString(r, "")
+	r = roleTailRe.ReplaceAllString(r, "")
+	r = strings.ReplaceAll(r, "\u00a0", " ")
+	r = roleLeadRe.ReplaceAllString(r, "")
+	if roleProseRe.MatchString(r) {
+		for roleProseRe.MatchString(r) {
+			r = roleArticle.ReplaceAllString(roleProseRe.ReplaceAllString(r, ""), "")
+		}
+		r = roleAtRe.ReplaceAllString(r, "")
+		// What is left must still look like a title, not "HP Inc".
+		if !roleWordRe.MatchString(r) {
+			return ""
+		}
+	}
+	r = roleArticle.ReplaceAllString(r, "")
+	r = strings.TrimSpace(roleSuffixRe.ReplaceAllString(r, ""))
+	if r == "" || roleNoiseRe.MatchString(r) || len(r) > 90 || len(strings.Fields(r)) > 12 {
+		return ""
+	}
+	// "reaching out", "taking the time…": titles do not open with a lowercase word.
+	if first := []rune(r)[0]; unicode.IsLower(first) && !strings.HasPrefix(r, "iOS") {
+		return ""
+	}
+	return r
+}
+
+// ExtractRole finds a job title in the subject or body.
+func ExtractRole(subject, body string) string {
+	return CleanRole(extractRoleRaw(subject, body))
 }
