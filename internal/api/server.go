@@ -84,6 +84,7 @@ func NewServer(cfg *config.Config, st *store.Store, worker *syncworker.Worker) *
 	protected.GET("/sync/status", syncH.Status)
 	protected.GET("/classify/llm/pending", classifyLLMH.Pending)
 	protected.POST("/classify/llm", middleware.BlockInDemo(cfg.DemoMode), classifyLLMH.Trigger)
+	protected.POST("/classify/llm/cancel", classifyLLMH.Cancel)
 
 	protected.GET("/applications", appsH.List)
 	protected.GET("/applications/:id", appsH.Get)

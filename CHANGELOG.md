@@ -6,12 +6,18 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Stop button for a running bulk LLM review; finished results are kept.
+- "Ghosted" filter and follow-up hint for applications with no reply in 14 days or more.
 - Demo mode (`DEMO_MODE=1`, `make demo`, `docker-compose.demo.yml`) with fictional data; no Google setup needed.
 - Single Applications home: status filters with counts, "Needs attention" list, next-step column, sorting.
 - Light ("calm") theme and a refined dark theme.
 - Regroup tool in Settings to merge or repair wrongly grouped applications.
 - OpenAI-compatible LLM provider support (NVIDIA preset), retries with backoff, honest connection test.
 - Docker image that serves the built UI from the backend.
+
+### Fixed
+- Message text was lost for emails with nested MIME parts (common from hiring systems), so rejections could be missed. The next sync re-reads affected messages once.
+- A later acknowledgement no longer moves an application back from interview, offer or rejected.
 
 ### Changed
 - Auto-acknowledgement emails now count as Applied rather than Replied.

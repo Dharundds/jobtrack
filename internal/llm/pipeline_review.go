@@ -52,6 +52,13 @@ func ReviewApplicationWithLLM(
 		LLMConcurrency: llmConcurrency,
 	})
 
+	// A stopped run leaves rule fallbacks in results; never save or delete from those.
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	// Past this point finish the writes, so an application is never half updated.
+	ctx = context.WithoutCancel(ctx)
+
 	if classify.ShouldRemoveListingAfterLLM(review.IsJobApplication, review.Reason, results, msgs) {
 		log.Info().Str("reason", review.Reason).Int64("application_id", applicationID).Msg("llm review: removing listing")
 		if err := st.DeleteApplication(ctx, applicationID); err != nil {

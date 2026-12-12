@@ -255,6 +255,19 @@ export function useTriggerLLMClassify() {
   });
 }
 
+export function useCancelLLMClassify() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ ok: boolean; stopped: boolean }>("/api/classify/llm/cancel", { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.syncStatus });
+      qc.invalidateQueries({ queryKey: ["classify", "llm", "pending"] });
+      qc.invalidateQueries({ queryKey: ["applications"] });
+    },
+  });
+}
+
 export function useTriggerSync() {
   const qc = useQueryClient();
   return useMutation({

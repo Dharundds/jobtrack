@@ -26,17 +26,19 @@ type ApplicationJSON struct {
 	UpdatedAt             time.Time  `json:"updated_at"`
 	LastActivityAt        time.Time  `json:"last_activity_at"`
 	ThreadID              string     `json:"thread_id,omitempty"`
+	// Ghosted is derived on read, so it clears as soon as the company writes back.
+	Ghosted bool `json:"ghosted"`
 }
 
 type MessageJSON struct {
-	ID          int64     `json:"id"`
-	Direction   string    `json:"direction"`
-	FromAddr    string    `json:"from_addr"`
-	ToAddr      string    `json:"to_addr"`
-	Subject     string    `json:"subject"`
-	Snippet     string    `json:"snippet"`
-	BodyExcerpt string    `json:"body_excerpt"`
-	ReceivedAt  time.Time `json:"received_at"`
+	ID           int64     `json:"id"`
+	Direction    string    `json:"direction"`
+	FromAddr     string    `json:"from_addr"`
+	ToAddr       string    `json:"to_addr"`
+	Subject      string    `json:"subject"`
+	Snippet      string    `json:"snippet"`
+	BodyExcerpt  string    `json:"body_excerpt"`
+	ReceivedAt   time.Time `json:"received_at"`
 	EventType    string    `json:"event_type"`
 	ClassifiedBy string    `json:"classified_by,omitempty"`
 	ThreadID     string    `json:"thread_id,omitempty"`
@@ -100,19 +102,30 @@ func ApplicationFromStore(
 		}
 	}
 	out.LastActivityAt = LastActivityAt(out)
+	out.Ghosted = isGhosted(out)
 	return out
+}
+
+// GhostedAfterDays is how long an unanswered application stays quiet before it is flagged.
+const GhostedAfterDays = 14
+
+func isGhosted(a ApplicationJSON) bool {
+	return a.Status == classify.StatusFromEvent(classify.EventApplied) &&
+		!a.AwaitingMyReply &&
+		a.NextInterviewAt == nil &&
+		a.DaysSinceLastActivity >= GhostedAfterDays
 }
 
 func MessageFromStore(m store.MessageRow, includeGmail bool) MessageJSON {
 	j := MessageJSON{
-		ID:          m.ID,
-		Direction:   m.Direction,
-		FromAddr:    m.FromAddr,
-		ToAddr:      m.ToAddr,
-		Subject:     m.Subject,
-		Snippet:     m.Snippet,
-		BodyExcerpt: m.BodyExcerpt,
-		ReceivedAt:  m.ReceivedAt,
+		ID:           m.ID,
+		Direction:    m.Direction,
+		FromAddr:     m.FromAddr,
+		ToAddr:       m.ToAddr,
+		Subject:      m.Subject,
+		Snippet:      m.Snippet,
+		BodyExcerpt:  m.BodyExcerpt,
+		ReceivedAt:   m.ReceivedAt,
 		EventType:    m.EventType,
 		ClassifiedBy: m.ClassifiedBy,
 		ThreadID:     m.ThreadID,

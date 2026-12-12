@@ -34,11 +34,11 @@ var fixtures = []app{
 		{19, "rejected", false, "no-reply@contosopay.example", "Your application to Contoso Pay", "Regret to inform you that we are not moving forward with your application.", 0},
 	}},
 	{"Fabrikam Data", "Data Platform Engineer", []step{
-		{8, "applied", false, "no-reply@fabrikam.example", "We got your application!", "Thank you for applying to Fabrikam Data.", 0},
+		{24, "applied", false, "no-reply@fabrikam.example", "We got your application!", "Thank you for applying to Fabrikam Data.", 0},
 	}},
 	{"Tailspin Apps", "Software Engineer II", []step{
-		{6, "applied", true, "jobs@tailspin.example", "Application: Software Engineer II", "Sending my application for the Software Engineer II role.", 0},
-		{5.5, "applied", false, "no-reply@tailspin.example", "Application received", "We received your application and will be in touch.", 0},
+		{19, "applied", true, "jobs@tailspin.example", "Application: Software Engineer II", "Sending my application for the Software Engineer II role.", 0},
+		{18.5, "applied", false, "no-reply@tailspin.example", "Application received", "We received your application and will be in touch.", 0},
 	}},
 	{"Wingtip Health", "Backend Developer", []step{
 		{16, "applied", false, "no-reply@wingtip.example", "Thanks for applying to Wingtip Health", "Your application has been received.", 0},

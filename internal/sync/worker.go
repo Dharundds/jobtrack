@@ -22,18 +22,18 @@ import (
 
 // Status is exposed via GET /api/sync/status.
 type Status struct {
-	Running      bool       `json:"running"`
-	LastSyncedAt *time.Time `json:"last_synced_at,omitempty"`
-	LastError    string     `json:"last_error,omitempty"`
-	Processed    int        `json:"processed,omitempty"`
-	Classifier   string     `json:"classifier,omitempty"` // llm | rule (last classify pass)
-	SyncPhase    string     `json:"sync_phase,omitempty"` // fetch | classify | group
-	ClassifyTotal       int `json:"classify_total,omitempty"`
-	ClassifyDone        int `json:"classify_done,omitempty"`
-	LLMReviewed         int `json:"llm_reviewed,omitempty"`
-	ApplicationsLinked  int `json:"applications_linked,omitempty"`
-	LLMClassifyRunning  bool   `json:"llm_classify_running,omitempty"`
-	LLMClassifyError    string `json:"llm_classify_error,omitempty"`
+	Running            bool       `json:"running"`
+	LastSyncedAt       *time.Time `json:"last_synced_at,omitempty"`
+	LastError          string     `json:"last_error,omitempty"`
+	Processed          int        `json:"processed,omitempty"`
+	Classifier         string     `json:"classifier,omitempty"` // llm | rule (last classify pass)
+	SyncPhase          string     `json:"sync_phase,omitempty"` // fetch | classify | group
+	ClassifyTotal      int        `json:"classify_total,omitempty"`
+	ClassifyDone       int        `json:"classify_done,omitempty"`
+	LLMReviewed        int        `json:"llm_reviewed,omitempty"`
+	ApplicationsLinked int        `json:"applications_linked,omitempty"`
+	LLMClassifyRunning bool       `json:"llm_classify_running,omitempty"`
+	LLMClassifyError   string     `json:"llm_classify_error,omitempty"`
 }
 
 type Worker struct {
@@ -55,6 +55,7 @@ type Worker struct {
 
 	llmClassifyRunning bool
 	llmClassifyError   string
+	llmClassifyCancel  context.CancelFunc
 
 	trigger chan struct{}
 }
@@ -145,22 +146,35 @@ func (w *Worker) TriggerLLMClassify(ctx context.Context, limit int) (started boo
 	w.classifyDone = 0
 	w.llmReviewed = 0
 	w.applicationsLinked = 0
+	runCtx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	w.llmClassifyCancel = cancel
 	w.mu.Unlock()
 
-	go w.runLLMClassify(limit)
+	go w.runLLMClassify(runCtx, cancel, limit)
 	return true, Status{}
 }
 
-func (w *Worker) runLLMClassify(limit int) {
+// CancelLLMClassify stops the running LLM review after the current request.
+// Applications already reviewed keep their results. It reports whether a run was active.
+func (w *Worker) CancelLLMClassify() bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+	if !w.llmClassifyRunning || w.llmClassifyCancel == nil {
+		return false
+	}
+	w.llmClassifyCancel()
+	return true
+}
+
+func (w *Worker) runLLMClassify(ctx context.Context, cancel context.CancelFunc, limit int) {
 	defer func() {
 		w.mu.Lock()
 		w.llmClassifyRunning = false
 		w.syncPhase = ""
+		w.llmClassifyCancel = nil
 		w.mu.Unlock()
+		cancel()
 	}()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-	defer cancel()
 
 	acc, err := w.store.GetAccount(ctx)
 	if err != nil {
@@ -203,6 +217,10 @@ func (w *Worker) runLLMClassify(limit int) {
 	var procErr error
 	for i, appID := range appIDs {
 		_, err := llm.ReviewApplicationWithLLM(ctx, w.store, log, client, acc.Email, appID, conc)
+		if errors.Is(ctx.Err(), context.Canceled) && err != nil {
+			w.log.Info().Int("applications_reviewed", reviewed).Msg("llm classify stopped by user")
+			break
+		}
 		if err != nil {
 			procErr = err
 			w.log.Warn().Err(err).Int64("application_id", appID).Msg("llm review application failed")
@@ -406,7 +424,41 @@ func (w *Worker) syncOnce(ctx context.Context) (int, error) {
 		return stored, err
 	}
 
+	w.backfillBodies(ctx, client, acc.Email)
+
 	return stored, nil
+}
+
+// bodyBackfillKey records that the one-off repair of empty message bodies ran.
+const bodyBackfillKey = "body_backfill_v1"
+
+// backfillBodies repairs messages stored before nested multipart mail was parsed.
+// Failures are logged and retried on the next sync; they never fail the sync.
+func (w *Worker) backfillBodies(ctx context.Context, client *gmailclient.Client, accountEmail string) {
+	if done, err := w.store.GetSetting(ctx, bodyBackfillKey); err != nil || done != "" {
+		return
+	}
+	fetch := func(ctx context.Context, id string) (string, error) {
+		msg, err := client.GetMessage(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		return msg.BodyExcerpt, nil
+	}
+	filled, rejected, failed, err := classify.BackfillBodies(ctx, w.store, fetch, accountEmail, w.log)
+	log := w.log.Info().Int("filled", filled).Int("rejections_found", rejected).Int("failed", failed)
+	if err != nil {
+		w.log.Warn().Err(err).Msg("body backfill interrupted; will retry")
+		return
+	}
+	log.Msg("body backfill done")
+	// Some mail may have been deleted from Gmail; only retry if nothing worked.
+	if failed > 0 && filled == 0 {
+		return
+	}
+	if err := w.store.SetSetting(ctx, bodyBackfillKey, "done"); err != nil {
+		w.log.Warn().Err(err).Msg("record body backfill")
+	}
 }
 
 func (w *Worker) fetchAndStore(

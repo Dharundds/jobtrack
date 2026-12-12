@@ -1,9 +1,14 @@
 import { useState } from "react";
-import { Bot, Loader2, RefreshCw, Search, Sun, Moon } from "lucide-react";
+import { Bot, Loader2, RefreshCw, Search, Square, Sun, Moon } from "lucide-react";
 import { AuthAccountButton } from "@/components/AuthAccountButton";
 import { LLMClassifyDialog } from "@/components/LLMClassifyDialog";
 import { Button } from "@/components/ui/Button";
-import { useAuthStatus, useSyncStatus, useTriggerSync } from "@/api/hooks";
+import {
+  useAuthStatus,
+  useCancelLLMClassify,
+  useSyncStatus,
+  useTriggerSync,
+} from "@/api/hooks";
 import { useToast } from "@/components/ui/Toast";
 import { formatRelative } from "@/lib/dates";
 import { useTheme } from "@/lib/theme";
@@ -20,6 +25,7 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
   const { data: auth } = useAuthStatus();
   const demo = Boolean(auth?.demo);
   const triggerSync = useTriggerSync();
+  const cancelLLM = useCancelLLMClassify();
   const { toast } = useToast();
   const [llmDialogOpen, setLlmDialogOpen] = useState(false);
 
@@ -36,6 +42,14 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
           toast("Sync started");
         }
       },
+      onError: (e) => toast(e.message, "error"),
+    });
+  };
+
+  const onStopLLM = () => {
+    cancelLLM.mutate(undefined, {
+      onSuccess: (res) =>
+        toast(res.stopped ? "Stopping LLM review. Finished results are kept." : "No LLM review is running"),
       onError: (e) => toast(e.message, "error"),
     });
   };
@@ -113,16 +127,29 @@ export function TopBar({ searchQuery, onSearchChange }: TopBarProps) {
 
           {demo ? null : (
             <>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => setLlmDialogOpen(true)}
-            disabled={busy}
-            aria-label="Classify with LLM"
-          >
-            <Bot className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">LLM</span>
-          </Button>
+          {llmClassifying ? (
+            <Button
+              variant="danger"
+              size="md"
+              onClick={onStopLLM}
+              disabled={cancelLLM.isPending}
+              aria-label="Stop LLM review"
+            >
+              <Square className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Stop</span>
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => setLlmDialogOpen(true)}
+              disabled={busy}
+              aria-label="Classify with LLM"
+            >
+              <Bot className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">LLM</span>
+            </Button>
+          )}
 
           <Button
             variant="primary"

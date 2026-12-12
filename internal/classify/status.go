@@ -27,16 +27,25 @@ func StatusFromEvent(eventType string) string {
 	}
 }
 
-// LatestStatusFromEvents picks status from the newest meaningful event.
+// LatestStatusFromEvents picks status from the newest meaningful event. A receipt
+// or acknowledgement never pulls an application back from a later stage.
 func LatestStatusFromEvents(events []EventRecord) string {
+	latest := ""
 	for i := len(events) - 1; i >= 0; i-- {
-		e := events[i]
-		if e.Type == EventOther {
+		switch events[i].Type {
+		case EventOther:
 			continue
+		case EventInterviewInvite, EventAssessment, EventOffer, EventRejected:
+			return StatusFromEvent(events[i].Type)
 		}
-		return StatusFromEvent(e.Type)
+		if latest == "" {
+			latest = StatusFromEvent(events[i].Type)
+		}
 	}
-	return "applied"
+	if latest == "" {
+		return "applied"
+	}
+	return latest
 }
 
 type EventRecord struct {

@@ -31,6 +31,11 @@ type classifyLLMBody struct {
 	Limit int `json:"limit" binding:"required,min=2"`
 }
 
+// Cancel stops a running bulk LLM review.
+func (h *ClassifyLLMHandler) Cancel(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"ok": true, "stopped": h.Worker.CancelLLMClassify()})
+}
+
 func (h *ClassifyLLMHandler) Trigger(c *gin.Context) {
 	var body classifyLLMBody
 	if err := c.ShouldBindJSON(&body); err != nil {

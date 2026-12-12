@@ -41,6 +41,7 @@ function nextStep(app: Application): { text: string; urgent: boolean } {
   if (app.status === "rejected") return { text: "Closed", urgent: false };
   if (upcomingInterview(app)) return { text: `Interview ${formatDate(app.next_interview_at)}`, urgent: true };
   if (app.awaiting_my_reply) return { text: "Reply owed", urgent: true };
+  if (app.ghosted) return { text: "No reply · follow up", urgent: false };
   if (app.status === "offer") return { text: "Review the offer", urgent: false };
   if (app.status === "interview") return { text: "Waiting on next round", urgent: false };
   const d = app.days_since_last_activity;
@@ -69,7 +70,9 @@ export function ApplicationsListPage() {
     return m;
   }, {});
   const attention = all.filter(needsAttention);
-  const apps = status ? all.filter((a) => a.status === status) : all;
+  const ghostedCount = all.filter((a) => a.ghosted).length;
+  const matches = (a: Application) => (status === "ghosted" ? a.ghosted : a.status === status);
+  const apps = status ? all.filter(matches) : all;
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -163,6 +166,7 @@ export function ApplicationsListPage() {
             {CHIP_ORDER.filter((s) => s !== "replied" || (counts[s] ?? 0) > 0).map((s) =>
               chip(s, STATUS_LABELS[s], counts[s] ?? 0),
             )}
+            {chip("ghosted", "Ghosted", ghostedCount)}
           </div>
 
           {!status && attention.length > 0 ? (

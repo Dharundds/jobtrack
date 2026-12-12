@@ -165,3 +165,14 @@ func TestExtractCompany_teamSuffixAndPlatforms(t *testing.T) {
 		t.Errorf("interview platform leaked as company: %q", got)
 	}
 }
+
+func TestExtractCompany_teamSignatureNotTimePhrase(t *testing.T) {
+	body := "Hi Sam\n\nAt this moment, we have identified another candidate for the role.\n\nBest,\nGlobex Team"
+	if got := ExtractCompany("no-reply@us.greenhouse-mail.io", "Thank you, Sam", body); got != "Globex" {
+		t.Fatalf("company = %q, want Globex", got)
+	}
+	generic := "At this moment we cannot proceed.\n\nRegards,\nTalent Acquisition Team"
+	if got := ExtractCompany("no-reply@us.greenhouse-mail.io", "Thank you, Sam", generic); got != "" {
+		t.Fatalf("company = %q, want empty", got)
+	}
+}

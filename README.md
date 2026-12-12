@@ -35,7 +35,7 @@ Demo mode refuses to seed a database that already holds a real Gmail account, so
 - **Gmail OAuth** — Read-only access (`gmail.readonly`), encrypted refresh tokens in SQLite
 - **Sync** — Full sync (90-day window) and incremental sync via Gmail History API; manual **Sync now** from the UI
 - **Classification** — Regex rules for applied, rejection, interview, offer, recruiter outreach; filters for LinkedIn noise and weak rejections
-- **Applications** — One home page with status filters, a "needs attention" list (replies owed, upcoming interviews), sorting by activity or applied date, and a detail view with timeline and messages
+- **Applications** — One home page with status filters, a "needs attention" list (replies owed, upcoming interviews), a "Ghosted" filter for applications with no reply in 14 days, sorting by activity or applied date, and a detail view with timeline and messages
 - **Optional LLM review** — Re-check classification and company/role extraction with any OpenAI-compatible model (local or hosted)
 - **Light and dark themes**
 - **Manual cleanup** — Split a message into its own application, remove unrelated mail, delete a listing (ignored messages are not re-grouped on sync)

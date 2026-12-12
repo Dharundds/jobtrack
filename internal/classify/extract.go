@@ -8,10 +8,12 @@ import (
 )
 
 var (
-	reRoleForThePosition  = regexp.MustCompile(`(?i)for the\s+(.+?)\s+(?:position|role)\b`)
-	reRoleForPosition     = regexp.MustCompile(`(?i)(?:^|[^\w])for\s+(.+?)\s+(?:position|role)\b`)
-	reRoleApplication     = regexp.MustCompile(`(?i)application:\s*(.+)`)
-	reRoleTitle           = regexp.MustCompile(`(?i)(?:role|position|job title):\s*(.+)`)
+	reRoleForThePosition = regexp.MustCompile(`(?i)for the\s+(.+?)\s+(?:position|role)\b`)
+	reRoleForPosition    = regexp.MustCompile(`(?i)(?:^|[^\w])for\s+(.+?)\s+(?:position|role)\b`)
+	reRoleApplication    = regexp.MustCompile(`(?i)application:\s*(.+)`)
+	reRoleTitle          = regexp.MustCompile(`(?i)(?:role|position|job title):\s*(.+)`)
+	// Sign-off such as "Best,\nAcme Team"; case-sensitive so only proper names match.
+	reTeamSignature       = regexp.MustCompile(`(?:Best|Best regards|Regards|Thanks|Thank you|Sincerely|Cheers),?[ \t]*\r?\n\s*(?:The )?([A-Z][A-Za-z0-9&.\-]*(?: [A-Z][A-Za-z0-9&.\-]*){0,2}?) (?:Recruiting |Recruitment |Talent |Hiring |People )?Team\b`)
 	reAtCompanySubject    = regexp.MustCompile(`(?i)\bat\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\b`)
 	reFromCompany         = regexp.MustCompile(`(?i)\bfrom\s+([A-Z][A-Za-z0-9 &.\-'/]{0,58}[A-Za-z0-9])\s`)
 	reApplyingTo          = regexp.MustCompile(`(?i)(?:thank you for applying to|thanks for applying to|you applied to|your application was sent to)\s+([A-Za-z0-9][A-Za-z0-9 &.\-'/]{0,58})`)
@@ -150,6 +152,11 @@ func ExtractCompany(from, subject, body string) string {
 	if c := extractCompanyFromText(body); c != "" {
 		return c
 	}
+	if m := reTeamSignature.FindStringSubmatch(body); len(m) > 1 {
+		if c := sanitizeCompany(m[1]); c != "" && !genericTeams[strings.ToLower(c)] {
+			return c
+		}
+	}
 	if addr := emailAddress(from); addr != "" {
 		if c := companyFromEmployerDomain(addr); c != "" {
 			return c
@@ -283,6 +290,12 @@ func looksLikePersonName(name, addr string) bool {
 	return local == first[:1]+last || local == first+last
 }
 
+// genericTeams are sign-offs that name a department rather than an employer.
+var genericTeams = map[string]bool{
+	"recruiting": true, "recruitment": true, "talent": true, "talent acquisition": true,
+	"hiring": true, "people": true, "hr": true, "careers": true, "human resources": true,
+}
+
 func sanitizeCompany(raw string) string {
 	c := trimCompany(raw)
 	if c == "" || !isPlausibleCompanyName(c) {
@@ -302,6 +315,12 @@ func isPlausibleCompanyName(s string) bool {
 	lower := strings.ToLower(s)
 	for _, bad := range companyBlocklist {
 		if lower == bad || strings.HasPrefix(lower, bad+" ") {
+			return false
+		}
+	}
+	// "at this moment", "at any time": phrases, not employers.
+	for _, lead := range []string{"this ", "that ", "any ", "present ", "a ", "an ", "our ", "your "} {
+		if strings.HasPrefix(lower, lead) {
 			return false
 		}
 	}

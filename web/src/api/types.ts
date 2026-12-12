@@ -33,6 +33,8 @@ export type Application = {
   created_at: string;
   updated_at: string;
   last_activity_at: string;
+  /** Applied, with no word for two weeks or more. Computed by the server. */
+  ghosted: boolean;
 };
 
 export type Message = {

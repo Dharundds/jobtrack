@@ -30,7 +30,9 @@ func extractBody(part *gmail.MessagePart) (plain string, hasCalendar bool) {
 			}
 		}
 	}
-	var plainParts, htmlParts []string
+	// Children come back already decoded and converted to plain text. Nested
+	// multipart containers (mixed > alternative > html) must be kept as well.
+	var plainParts, nestedParts, htmlParts []string
 	for _, child := range part.Parts {
 		p, cal := extractBody(child)
 		if cal {
@@ -39,23 +41,26 @@ func extractBody(part *gmail.MessagePart) (plain string, hasCalendar bool) {
 		if p == "" {
 			continue
 		}
-		if strings.HasPrefix(child.MimeType, "text/plain") {
+		switch {
+		case strings.HasPrefix(child.MimeType, "text/plain"):
 			plainParts = append(plainParts, p)
-		} else if strings.HasPrefix(child.MimeType, "text/html") {
+		case strings.HasPrefix(child.MimeType, "multipart/"):
+			nestedParts = append(nestedParts, p)
+		case strings.HasPrefix(child.MimeType, "text/html"):
 			htmlParts = append(htmlParts, p)
 		}
 	}
-	if len(plainParts) > 0 {
-		return strings.Join(plainParts, "\n\n"), hasCalendar
-	}
-	if len(htmlParts) > 0 {
-		return htmlToText(strings.Join(htmlParts, "\n\n")), hasCalendar
+	for _, parts := range [][]string{plainParts, nestedParts, htmlParts} {
+		if len(parts) > 0 {
+			return strings.Join(parts, "\n\n"), hasCalendar
+		}
 	}
 	return "", hasCalendar
 }
 
 func decodePart(part *gmail.MessagePart) (string, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(part.Body.Data)
+	// Gmail sends URL-safe base64, sometimes padded; accept it either way.
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(part.Body.Data, "="))
 	if err != nil {
 		raw, err = base64.StdEncoding.DecodeString(part.Body.Data)
 		if err != nil {
